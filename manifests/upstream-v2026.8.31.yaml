@@ -75,12 +75,18 @@
       "track": "local-overlay",
       "optional": true,
       "default": true,
-      "depends_on": ["personal-overlay-v2026.8.31"],
+      "depends_on": [
+        "personal-overlay-v2026.8.31"
+      ],
       "conflicts_with": [],
       "status": "exported",
       "base_upstream": "29112bef099274229cadff79cdff7bf7b99c4b77",
       "refreshed_for": "v2026.8.31",
-      "verification": {"focused_tests": ["tests/hermes_cli/test_relay_shared_metrics_runtime.py"]}
+      "verification": {
+        "focused_tests": [
+          "tests/hermes_cli/test_relay_shared_metrics_runtime.py"
+        ]
+      }
     },
     {
       "id": "telegram-userbot-platform-plugin",
@@ -98,7 +104,14 @@
       "status": "exported",
       "base_upstream": "29112bef099274229cadff79cdff7bf7b99c4b77",
       "refreshed_for": "v2026.8.31",
-      "verification": {"focused_tests": ["tests/plugins/test_telegram_userbot_platform_plugin.py", "tests/providers/test_plugin_discovery.py", "tests/gateway/test_platform_registry.py", "tests/gateway/test_status_command.py"]}
+      "verification": {
+        "focused_tests": [
+          "tests/plugins/test_telegram_userbot_platform_plugin.py",
+          "tests/providers/test_plugin_discovery.py",
+          "tests/gateway/test_platform_registry.py",
+          "tests/gateway/test_status_command.py"
+        ]
+      }
     },
     {
       "id": "telegram-userbot-native-forward-monitor",
@@ -111,12 +124,72 @@
       "track": "local-overlay",
       "optional": true,
       "default": false,
-      "depends_on": ["telegram-userbot-platform-plugin"],
+      "depends_on": [
+        "telegram-userbot-platform-plugin"
+      ],
       "conflicts_with": [],
       "status": "exported",
       "base_upstream": "29112bef099274229cadff79cdff7bf7b99c4b77",
       "refreshed_for": "v2026.8.31",
-      "verification": {"focused_tests": ["tests/plugins/test_telegram_userbot_platform_plugin.py"]}
+      "verification": {
+        "focused_tests": [
+          "tests/plugins/test_telegram_userbot_platform_plugin.py"
+        ]
+      }
+    },
+    {
+      "id": "telegram-source-discovery",
+      "file": "patches/v2026.8.31/083-telegram-source-discovery.patch",
+      "title_en": "Dormant owner-client Telegram source metadata discovery",
+      "title_ru": "Выключенный по умолчанию discovery metadata через живой Telegram-клиент",
+      "category": "messaging",
+      "track": "local-overlay",
+      "optional": true,
+      "default": false,
+      "depends_on": [
+        "telegram-userbot-platform-plugin",
+        "telegram-userbot-native-forward-monitor"
+      ],
+      "conflicts_with": [],
+      "status": "exported",
+      "base_upstream": "29112bef099274229cadff79cdff7bf7b99c4b77",
+      "refreshed_for": "v2026.8.31",
+      "verification": {
+        "focused_tests": [
+          "tests/plugins/test_telegram_source_discovery.py",
+          "tests/plugins/test_telegram_userbot_platform_plugin.py",
+          "tests/gateway/test_control_socket.py"
+        ]
+      },
+      "impact": [
+        "Only explicit boolean source_discovery_enabled and telegram-userbot-ilnur profile can bind. No automatic discovery, registry writes or source enabling. No credentials provisioned.",
+        "Reuses filesystem-authenticated GatewayControlServer in isolated profile-local namespace; no core changes."
+      ]
+    },
+    {
+      "id": "telegram-source-collector",
+      "file": "patches/v2026.8.31/084-telegram-source-collector.patch",
+      "title_en": "Dormant Ilnur raw outbox collector",
+      "title_ru": "Выключенный raw outbox collector Ильнура",
+      "category": "messaging",
+      "track": "local-overlay",
+      "optional": true,
+      "default": false,
+      "depends_on": [
+        "telegram-source-discovery"
+      ],
+      "conflicts_with": [],
+      "status": "exported",
+      "base_upstream": "29112bef099274229cadff79cdff7bf7b99c4b77",
+      "refreshed_for": "v2026.8.31",
+      "verification": {
+        "focused_tests": [
+          "tests/plugins/test_telegram_source_collector.py",
+          "tests/plugins/test_telegram_source_discovery.py",
+          "tests/plugins/test_telegram_userbot_platform_plugin.py",
+          "tests/gateway/test_control_socket.py"
+        ]
+      }
     }
   ]
 }

@@ -1,0 +1,487 @@
+diff --git a/plugins/platforms/telegram_userbot/adapter.py b/plugins/platforms/telegram_userbot/adapter.py
+--- a/plugins/platforms/telegram_userbot/adapter.py
++++ b/plugins/platforms/telegram_userbot/adapter.py
+@@ -364,6 +364,7 @@
+         self.native_forward_monitors = _native_forward_monitors(
+             extra.get("native_forward_monitors")
+         )
++        self._source_discovery = None
+         self._client: Any = None
+         self._client_task: Optional[asyncio.Task] = None
+         self._native_forward_tasks: dict[str, asyncio.Task] = {}
+@@ -528,6 +529,9 @@
+                 self._run_client_loop(self._client),
+                 name="telegram-userbot-client",
+             )
++            from .source_discovery import start_source_discovery
++
++            self._source_discovery = await start_source_discovery(self, get_hermes_home())
+             self._start_native_forward_monitors()
+             logger.warning(
+                 "[TELEGRAM_USERBOT] Started MTProto user-account client; "
+@@ -570,6 +574,7 @@
+         self._mark_disconnected()
+         client = self._client
+         self._client = None
++        await self._stop_source_discovery()
+         await self._cancel_native_forward_monitors()
+         await self._cancel_typing_tasks()
+         await self._disconnect_client_safely(client, context="failed connect cleanup")
+@@ -609,6 +614,7 @@
+         """Finish client-loop teardown despite repeated owner cancellation."""
+         disconnect_cancelled = False
+         try:
++            await self._stop_source_discovery()
+             await self._cancel_native_forward_monitors()
+             await self._cancel_typing_tasks()
+             disconnect_cancelled = await self._disconnect_client_safely(
+@@ -654,6 +660,7 @@
+         self._mark_disconnected()
+         client = self._client
+         task = self._client_task
++        await self._stop_source_discovery()
+         await self._cancel_native_forward_monitors()
+         await self._cancel_typing_tasks()
+         disconnect_cancelled = await self._disconnect_client_safely(
+@@ -668,6 +675,12 @@
+         self._release_session_lock()
+         if disconnect_cancelled:
+             raise asyncio.CancelledError
++
++    async def _stop_source_discovery(self) -> None:
++        bridge = self._source_discovery
++        self._source_discovery = None
++        if bridge is not None:
++            await bridge.stop()
+ 
+     def _require_client(self) -> Any:
+         if self._client is None:
+diff --git a/plugins/platforms/telegram_userbot/source_discovery.py b/plugins/platforms/telegram_userbot/source_discovery.py
+new file mode 100644
+--- /dev/null
++++ b/plugins/platforms/telegram_userbot/source_discovery.py
+@@ -0,0 +1,176 @@
++"""Opt-in, owner-process metadata discovery; no second MTProto client.
++
++Reuses Hermes' filesystem-authenticated control transport, in a separate
++profile-local namespace. No registry writes, source enabling or message reads
++beyond the top messages implicitly returned by Telegram's GetDialogs RPC.
++"""
++from __future__ import annotations
++
++import asyncio
++import concurrent.futures
++import os
++from pathlib import Path
++import threading
++import time
++
++from gateway.control_socket import GatewayControlServer, query_gateway_control
++
++PILOT_PROFILE = "telegram-userbot-ilnur"
++TIMEOUT = 60.0
++COOLDOWN = 30.0
++
++
++def discovery_home(home: Path) -> Path:
++    return home / "source-discovery"
++
++
++async def joined_sources(client) -> dict:
++    """Project allowlisted entity fields only; errors discard the entire result."""
++    from telethon.tl.types import Channel, Chat
++    from telethon.utils import get_peer_id
++
++    rows = {}
++    async for dialog in client.iter_dialogs(limit=None):
++        entity = dialog.entity
++        if not isinstance(entity, (Channel, Chat)):
++            continue  # User, ChatForbidden, ChannelForbidden, ChatEmpty
++        if (getattr(entity, "left", False) or getattr(entity, "deactivated", False)
++                or getattr(entity, "kicked", False) or getattr(entity, "migrated_to", None)):
++            continue
++        marked_id = get_peer_id(entity)
++        if type(marked_id) is not int or not -(2**63) <= marked_id < 0:
++            raise ValueError("invalid peer identity")
++        title = entity.title
++        username = getattr(entity, "username", None)
++        if any(v is not None and (not isinstance(v, str) or len(v) > 500)
++               for v in (title, username)):
++            raise ValueError("invalid metadata")
++        rows[marked_id] = {
++            "platform": "telegram", "source_chat_id": marked_id,
++            "chat_type": ("supergroup" if getattr(entity, "megagroup", False)
++                          or getattr(entity, "gigagroup", False) else
++                          "channel" if isinstance(entity, Channel) else "group"),
++            "title": title, "username": username,
++        }
++    return {"complete": True, "sources": [rows[k] for k in sorted(rows)]}
++
++
++class SourceDiscoveryBridge:
++    """Only a caller with the owner's OS filesystem permissions can request.
++
++    Profiles sharing a Unix UID are NOT security sandboxes. This boundary grants
++    metadata discovery, never session credentials or arbitrary client methods.
++    """
++
++    def __init__(self, adapter, home: Path):
++        self.adapter = adapter
++        self.home = Path(home)
++        self.loop = asyncio.get_running_loop()
++        self.accepting = False
++        self.busy = threading.Lock()
++        self.next_allowed = 0.0
++        self.tasks = set()
++        self.server = GatewayControlServer(discovery_home(self.home), verb_handlers={
++            "discover": self.request,
++            "identify": lambda: {"capability": "telegram-source-discovery", "protocol": 1},
++            "status": lambda: {"accepting": self.accepting},
++        })
++
++    async def start(self) -> bool:
++        directory = discovery_home(self.home)
++        if directory.is_symlink() or len(str(directory / "gateway.sock").encode()) > 100:
++            return False  # Do not use the generic transport's temp-dir fallback.
++        directory.mkdir(mode=0o700, parents=False, exist_ok=True)
++        if directory.stat().st_uid != os.getuid():
++            return False
++        os.chmod(directory, 0o700)
++        # Never let the generic transport unlink a live sibling or a foreign
++        # file. Stale sockets require explicit operator removal after readback.
++        if any(directory.iterdir()):
++            return False
++        self.accepting = await self.server.start()
++        return self.accepting
++
++    def request(self) -> dict:
++        # Called by GatewayControlServer in its executor, never the MTProto loop.
++        if not self.busy.acquire(blocking=False):
++            return {"complete": False, "error": "busy"}
++        try:
++            if not self.accepting:
++                return {"complete": False, "error": "unavailable"}
++            if time.monotonic() < self.next_allowed:
++                return {"complete": False, "error": "cooldown"}
++            self.next_allowed = time.monotonic() + COOLDOWN
++            future = asyncio.run_coroutine_threadsafe(self._discover(), self.loop)
++            try:
++                return future.result(timeout=TIMEOUT + 5)
++            except (concurrent.futures.TimeoutError, concurrent.futures.CancelledError):
++                future.cancel()
++                return {"complete": False, "error": "interrupted"}
++            except Exception:
++                # Never return/log RPC exceptions: they may contain raw objects.
++                return {"complete": False, "error": "discovery_failed"}
++        finally:
++            self.busy.release()
++
++    async def _discover(self) -> dict:
++        task = asyncio.current_task()
++        self.tasks.add(task)
++        try:
++            client = self.adapter._client
++            if not self.accepting or client is None or not self.adapter._running:
++                return {"complete": False, "error": "unavailable"}
++            # _require_client() is deliberately forbidden: it can build a client.
++            return await asyncio.wait_for(joined_sources(client), timeout=TIMEOUT)
++        finally:
++            self.tasks.discard(task)
++
++    async def stop(self) -> None:
++        self.accepting = False
++        await self.server.stop()
++        tasks = tuple(self.tasks)
++        for task in tasks:
++            task.cancel()
++        if tasks:
++            await asyncio.gather(*tasks, return_exceptions=True)
++
++
++async def start_source_discovery(adapter, home: Path):
++    extra = adapter.config.extra or {}
++    if extra.get("source_discovery_enabled") is not True or home.name != PILOT_PROFILE:
++        return None
++    bridge = SourceDiscoveryBridge(adapter, home)
++    try:
++        if await bridge.start():
++            return bridge
++    except asyncio.CancelledError:
++        await bridge.stop()
++        raise
++    except OSError:
++        await bridge.stop()
++    # Discovery failure must not disconnect the user's messaging client.
++    return None
++
++
++def main(argv=None) -> int:
++    """Explicit local operator command, stdout only; never sends to an API."""
++    import argparse
++    import json
++    from hermes_constants import get_hermes_home
++
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("action", choices=["discover"])
++    parser.parse_args(argv)
++    home = get_hermes_home()
++    if home.name != PILOT_PROFILE:
++        parser.error("discovery pilot is restricted to telegram-userbot-ilnur")
++    result = query_gateway_control(discovery_home(home), "discover", timeout=TIMEOUT + 10)
++    if not result or result.get("complete") is not True or not isinstance(result.get("sources"), list):
++        print(json.dumps({"complete": False, "error": "discovery_unavailable_or_incomplete"}))
++        return 1
++    print(json.dumps(result, ensure_ascii=False))
++    return 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/tests/plugins/test_telegram_source_discovery.py b/tests/plugins/test_telegram_source_discovery.py
+new file mode 100644
+--- /dev/null
++++ b/tests/plugins/test_telegram_source_discovery.py
+@@ -0,0 +1,243 @@
++"""Offline real Unix-socket + real Telethon entity tests, never Telegram RPC."""
++import asyncio
++import json
++from pathlib import Path
++import tempfile
++from types import SimpleNamespace
++from unittest.mock import AsyncMock
++
++import pytest
++
++from gateway.config import PlatformConfig
++from gateway.control_socket import query_gateway_control
++from plugins.platforms.telegram_userbot import source_discovery as sd
++from plugins.platforms.telegram_userbot.adapter import TelegramUserbotAdapter
++
++T = pytest.importorskip("telethon.tl.types")
++
++
++class Dialog:
++    def __init__(self, entity):
++        self.entity = entity
++
++    @property
++    def message(self):
++        raise AssertionError("top message must not be inspected")
++
++
++class FakeClient:
++    def __init__(self, entities=(), failure=False, wait=False):
++        self.entities = entities
++        self.failure = failure
++        self.wait = wait
++        self.calls = []
++        self.entered = asyncio.Event()
++        self.cancelled = asyncio.Event()
++        self.disconnected = asyncio.Event()
++
++    async def iter_dialogs(self, **kwargs):
++        self.calls.append(kwargs)
++        self.entered.set()
++        try:
++            for entity in self.entities:
++                yield Dialog(entity)
++            if self.wait:
++                await asyncio.Event().wait()
++            if self.failure:
++                raise RuntimeError("PRIVATE TOP MESSAGE access_hash secret")
++        finally:
++            self.cancelled.set()
++
++    def add_event_handler(self, *args):
++        pass
++
++    async def start(self, **kwargs):
++        pass
++
++    async def get_me(self):
++        return SimpleNamespace(id=42)
++
++    async def run_until_disconnected(self):
++        await self.disconnected.wait()
++
++    async def disconnect(self):
++        self.disconnected.set()
++
++
++def channel(n, **kwargs):
++    return T.Channel(n, "Synthetic channel", T.ChatPhotoEmpty(), None,
++                     access_hash=987654321, **kwargs)
++
++
++def group(n, **kwargs):
++    return T.Chat(n, "Synthetic group", T.ChatPhotoEmpty(), 0, None, 1, **kwargs)
++
++
++@pytest.fixture
++def home(monkeypatch):
++    # Keep sun_path short enough to test the no-temp-fallback contract.
++    with tempfile.TemporaryDirectory(prefix="sd-") as directory:
++        path = Path(directory) / sd.PILOT_PROFILE
++        path.mkdir()
++        monkeypatch.setenv("HERMES_HOME", str(path))
++        for key in ("API_ID", "API_HASH", "PHONE", "SESSION_STRING", "2FA_PASSWORD"):
++            monkeypatch.delenv("TELEGRAM_USERBOT_" + key, raising=False)
++        yield path
++
++
++def adapter(client, enabled=True):
++    obj = TelegramUserbotAdapter(PlatformConfig(enabled=True, extra={
++        "source_discovery_enabled": enabled,
++    }))
++    obj._client = client
++    obj._mark_connected()
++    obj._build_client = lambda: pytest.fail("must reuse existing client")
++    return obj
++
++
++@pytest.mark.asyncio
++async def test_projection_filters_and_deduplication():
++    client = FakeClient([
++        T.User(1), T.ChatForbidden(2, "forbidden"),
++        T.ChannelForbidden(3, 123, "forbidden"), T.ChatEmpty(4),
++        group(5, left=True), group(6, deactivated=True),
++        group(7, migrated_to=T.InputChannel(9, 123)), channel(8, left=True),
++        group(11), channel(12, megagroup=True), channel(13, broadcast=True),
++        channel(12, megagroup=True), channel(14, gigagroup=True),
++    ])
++    result = await sd.joined_sources(client)
++    assert result["complete"] is True
++    rows = {r["source_chat_id"]: r for r in result["sources"]}
++    assert {k: v["chat_type"] for k, v in rows.items()} == {
++        -11: "group", -1000000000012: "supergroup", -1000000000013: "channel",
++        -1000000000014: "supergroup",
++    }
++    assert all(set(r) == {"platform", "source_chat_id", "chat_type", "title", "username"}
++               for r in rows.values())
++    assert client.calls == [{"limit": None}]
++    assert "987654321" not in json.dumps(result)
++
++
++@pytest.mark.asyncio
++@pytest.mark.parametrize("enabled", [False, None, "true", 1])
++async def test_default_and_nonliteral_optin_do_nothing(home, enabled):
++    client = FakeClient()
++    assert await sd.start_source_discovery(adapter(client, enabled), home) is None
++    assert not sd.discovery_home(home).exists()
++    assert client.calls == []
++
++
++@pytest.mark.asyncio
++async def test_other_profile_denied(home):
++    assert await sd.start_source_discovery(adapter(FakeClient()), home.parent) is None
++
++
++@pytest.mark.asyncio
++async def test_socket_real_roundtrip_no_startup_rpc_and_cooldown(home):
++    client = FakeClient([group(11)])
++    bridge = await sd.start_source_discovery(adapter(client), home)
++    assert bridge is not None
++    try:
++        assert client.calls == []
++        sock = sd.discovery_home(home) / "gateway.sock"
++        assert sock.stat().st_mode & 0o777 == 0o600
++        assert sock.parent.stat().st_mode & 0o777 == 0o700
++        result = await asyncio.to_thread(query_gateway_control, sock.parent, "discover", timeout=3)
++        assert result["complete"] is True
++        assert result["sources"][0]["source_chat_id"] == -11
++        assert await asyncio.to_thread(query_gateway_control, sock.parent, "send") is None
++        result = await asyncio.to_thread(query_gateway_control, sock.parent, "discover")
++        assert result == {"complete": False, "error": "cooldown"}
++        assert client.calls == [{"limit": None}]
++    finally:
++        await bridge.stop()
++    assert not sock.exists()
++    assert await asyncio.to_thread(query_gateway_control, sock.parent, "discover") is None
++
++
++@pytest.mark.asyncio
++async def test_partial_failure_does_not_return_rows_or_exception(home, caplog):
++    bridge = await sd.start_source_discovery(adapter(FakeClient([group(11)], failure=True)), home)
++    try:
++        result = await asyncio.to_thread(query_gateway_control, sd.discovery_home(home), "discover")
++        assert result == {"complete": False, "error": "discovery_failed"}
++        assert "PRIVATE" not in caplog.text + json.dumps(result)
++        assert "access_hash" not in caplog.text + json.dumps(result)
++    finally:
++        await bridge.stop()
++
++
++@pytest.mark.asyncio
++async def test_timeout_cancels_and_discards_partial(home, monkeypatch):
++    monkeypatch.setattr(sd, "TIMEOUT", .03)
++    client = FakeClient([group(11)], wait=True)
++    bridge = await sd.start_source_discovery(adapter(client), home)
++    try:
++        result = await asyncio.to_thread(query_gateway_control, sd.discovery_home(home), "discover")
++        assert result["complete"] is False and "sources" not in result
++        assert client.cancelled.is_set()
++    finally:
++        await bridge.stop()
++
++
++@pytest.mark.asyncio
++async def test_concurrency_and_shutdown_cancel(home):
++    client = FakeClient(wait=True)
++    bridge = await sd.start_source_discovery(adapter(client), home)
++    first = asyncio.create_task(asyncio.to_thread(bridge.request))
++    await asyncio.wait_for(client.entered.wait(), 2)
++    assert await asyncio.to_thread(bridge.request) == {"complete": False, "error": "busy"}
++    await bridge.stop()
++    assert (await asyncio.wait_for(first, 2))["complete"] is False
++    assert client.cancelled.is_set()
++    assert not bridge.tasks
++
++
++@pytest.mark.asyncio
++async def test_collision_and_symlink_not_overwritten(home):
++    directory = sd.discovery_home(home)
++    directory.mkdir()
++    marker = directory / "gateway.sock"
++    marker.write_text("do not overwrite")
++    assert await sd.start_source_discovery(adapter(FakeClient()), home) is None
++    assert marker.read_text() == "do not overwrite"
++    marker.unlink()
++    directory.rmdir()
++    directory.symlink_to(home.parent, target_is_directory=True)
++    assert await sd.start_source_discovery(adapter(FakeClient()), home) is None
++
++
++@pytest.mark.asyncio
++@pytest.mark.parametrize("teardown", ["disconnect", "remote", "failed"])
++async def test_real_adapter_connect_teardown_wiring(home, teardown):
++    client = FakeClient()
++    obj = adapter(client)
++    obj._mark_disconnected()
++    assert await obj.connect()
++    assert obj._source_discovery is not None
++    assert client.calls == []
++    sock = sd.discovery_home(home) / "gateway.sock"
++    assert sock.exists()
++    if teardown == "remote":
++        client.disconnected.set()
++        await asyncio.wait_for(obj._client_task, 2)
++    elif teardown == "failed":
++        await obj._cleanup_failed_connect()
++    else:
++        await obj.disconnect()
++    assert not sock.exists()
++    assert obj._source_discovery is None
++    assert obj._client is None
++
++
++@pytest.mark.asyncio
++async def test_cli_only_queries_owner_no_network_api(home, capsys):
++    bridge = await sd.start_source_discovery(adapter(FakeClient([group(11)])), home)
++    try:
++        assert await asyncio.to_thread(sd.main, ["discover"]) == 0
++        output = json.loads(capsys.readouterr().out)
++        assert output["complete"] is True and len(output["sources"]) == 1
++    finally:
++        await bridge.stop()
++    assert await asyncio.to_thread(sd.main, ["discover"]) == 1
++    assert json.loads(capsys.readouterr().out)["complete"] is False
