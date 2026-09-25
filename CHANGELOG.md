@@ -6,6 +6,9 @@ The format follows Keep a Changelog.
 
 ## [Unreleased]
 
+### Removed
+- Removed the retired VibeMode plugin, model catalog, endpoint-specific Bearer rule and dedicated tests from the active `v2026.8.31` personal overlay at the operator's request. Generic provider hooks remain, with provider-independent regression coverage. Historical release artifacts, live configs and credential stores are unchanged.
+
 ### Changed
 - re-anchored the active PatchKit release set on Hermes Agent `v2026.8.3` / `0.20.0` using three-way transplant from the v0.19.1 runtime;
 - added `manifests/upstream-v2026.8.3.yaml`, `profiles/v2026.8.3-upstream-fixes.yaml`, `profiles/v2026.8.3-personal.yaml`, `profiles/v2026.8.3-with-telegram-userbot.yaml`, and refreshed `patches/v2026.8.3/` exports;

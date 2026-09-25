@@ -7,7 +7,7 @@
 Hermes PatchKit проверяет твои локальные фиксы на свежем upstream checkout до того, как трогает live-установку.
 Он показывает, какие patch'и всё ещё применяются, какие уже похожи на upstreamed, а какие нужно обновить.
 
-Новости: PatchKit re-anchor'нут на Hermes Agent `v2026.8.3` / `0.20.0`. Текущий personal profile несёт только актуальный v0.20 overlay: shared root auth, суженный credential-pool recovery, оставшийся Telegram duplicate guard для first-chunk flood-control, MAX Bot API, MAX userbot и Telegram MTProto userbot plugins, provider proxy / Codex Responses proxy, configured WebSocket LSP, provider-plugin model switching, explicit media delivery safety, gateway auto-reset continuity и VibeMode provider plugin с Hermes User-Agent и provider-scoped фильтрацией `X-Stainless-*` для VibeMode OpenAI-wire endpoints. Более широкий Telegram rich/gating, SMTP_SSL, document media types, API-server fallback-model kwargs и старый Home Assistant config URL overlay retired там, где upstream v0.20 уже закрывает поведение. См. [NEWS.md](NEWS.md).
+Текущий релиз: Hermes Agent `v2026.8.31` / `0.21.0`, manifest `manifests/upstream-v2026.8.31.yaml`, profile `profiles/v2026.8.31-personal.yaml` (или `v2026.8.31-with-telegram-userbot.yaml`). 2026-09-07 VibeMode удалён из активного overlay по запросу оператора: провайдер больше не используется. Общие provider extensions, provider proxy / Codex Responses proxy, shared auth, gateway fixes, LSP и messaging plugins сохранены. Старые release artifacts остаются историческими и содержат прежний набор провайдеров; для новых сборок используйте текущий manifest. См. [NEWS.md](NEWS.md).
 
 ## Главный patch сейчас: Provider Proxy Gateway
 
@@ -22,8 +22,8 @@ Hermes PatchKit проверяет твои локальные фиксы на �
 ```bash
 python3 scripts/apply.py \
   --repo ~/.hermes/hermes-agent \
-  --manifest manifests/upstream-v2026.8.3.yaml \
-  --profile profiles/v2026.8.3-personal.yaml \
+  --manifest manifests/upstream-v2026.8.31.yaml \
+  --profile profiles/v2026.8.31-personal.yaml \
   --yes
 ```
 
@@ -32,8 +32,8 @@ python3 scripts/apply.py \
 ```bash
 python3 scripts/tui.py \
   --repo ~/.hermes/hermes-agent \
-  --manifest manifests/upstream-v2026.8.3.yaml \
-  --profile profiles/v2026.8.3-upstream-fixes.yaml
+  --manifest manifests/upstream-v2026.8.31.yaml \
+  --profile profiles/v2026.8.31-upstream-fixes.yaml
 ```
 
 Для headless/CI режима:
@@ -41,8 +41,8 @@ python3 scripts/tui.py \
 ```bash
 python3 scripts/update.py \
   --repo ~/.hermes/hermes-agent \
-  --manifest manifests/upstream-v2026.8.3.yaml \
-  --profile profiles/v2026.8.3-upstream-fixes.yaml
+  --manifest manifests/upstream-v2026.8.31.yaml \
+  --profile profiles/v2026.8.31-upstream-fixes.yaml
 ```
 
 Обычная проверка безопасна: PatchKit подтягивает upstream metadata, клонирует candidate в `/tmp`, проверяет выбранные patch'и там и пишет отчёт в `reports/`. Он не применяет patch'и и не merge'ит upstream в live checkout.
@@ -114,8 +114,8 @@ python3 scripts/verify.py --self-check
 
 python3 scripts/tui.py \
   --repo ~/.hermes/hermes-agent \
-  --manifest manifests/upstream-v2026.8.3.yaml \
-  --profile profiles/v2026.8.3-upstream-fixes.yaml
+  --manifest manifests/upstream-v2026.8.31.yaml \
+  --profile profiles/v2026.8.31-upstream-fixes.yaml
 ```
 
 Если нужен неинтерактивный вывод:
@@ -123,8 +123,8 @@ python3 scripts/tui.py \
 ```bash
 python3 scripts/update.py \
   --repo ~/.hermes/hermes-agent \
-  --manifest manifests/upstream-v2026.8.3.yaml \
-  --profile profiles/v2026.8.3-upstream-fixes.yaml
+  --manifest manifests/upstream-v2026.8.31.yaml \
+  --profile profiles/v2026.8.31-upstream-fixes.yaml
 ```
 
 Для одного patch'а:
@@ -132,8 +132,8 @@ python3 scripts/update.py \
 ```bash
 python3 scripts/update.py \
   --repo ~/.hermes/hermes-agent \
-  --manifest manifests/upstream-v2026.8.3.yaml \
-  --patch personal-overlay-v2026.8.3
+  --manifest manifests/upstream-v2026.8.31.yaml \
+  --patch personal-overlay-v2026.8.31
 ```
 
 ## Что значат статусы

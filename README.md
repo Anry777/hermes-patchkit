@@ -7,7 +7,7 @@ You patched Hermes. Upstream moved. Now what?
 Hermes PatchKit checks your local Hermes fixes against a fresh upstream checkout before it touches your live install.
 It tells you which patches still apply, which ones look already upstreamed, and which ones need refresh.
 
-Latest news: PatchKit is re-anchored to Hermes Agent `v2026.8.3` / `0.20.0`. The current personal profile carries the active v0.20 overlay only: shared root auth, narrowed credential-pool recovery, the remaining Telegram first-chunk flood-control duplicate guard, MAX Bot API, MAX userbot, and Telegram MTProto userbot plugins, provider proxy / Codex Responses proxy, configured WebSocket LSP, provider-plugin model switching, explicit media delivery safety, gateway auto-reset continuity, and the VibeMode provider plugin with the Hermes User-Agent plus provider-scoped `X-Stainless-*` filtering required by VibeMode's OpenAI-wire endpoints. The broader Telegram rich/gating work, SMTP_SSL, document media types, API-server fallback-model kwargs, and the old Home Assistant config URL overlay are retired where upstream v0.20 now covers them. See [NEWS.md](NEWS.md).
+Current release: Hermes Agent `v2026.8.31` / `0.21.0`, using `manifests/upstream-v2026.8.31.yaml` and `profiles/v2026.8.31-personal.yaml` (or `v2026.8.31-with-telegram-userbot.yaml`). VibeMode was removed from this active overlay at the operator's request on 2026-09-07 because the provider is no longer used. Generic provider extensions, provider proxy / Codex Responses proxy, shared auth, gateway fixes, LSP and messaging plugins remain. Older release artifacts are historical and still contain their original provider set; use the current manifest for new builds. See [NEWS.md](NEWS.md).
 
 ## Featured patch: Provider Proxy Gateway
 
@@ -22,8 +22,8 @@ If you want a local Hermes-hosted endpoint that can front multiple provider mode
 ```bash
 python3 scripts/apply.py \
   --repo ~/.hermes/hermes-agent \
-  --manifest manifests/upstream-v2026.8.3.yaml \
-  --profile profiles/v2026.8.3-personal.yaml \
+  --manifest manifests/upstream-v2026.8.31.yaml \
+  --profile profiles/v2026.8.31-personal.yaml \
   --yes
 ```
 
@@ -32,8 +32,8 @@ python3 scripts/apply.py \
 ```bash
 python3 scripts/tui.py \
   --repo ~/.hermes/hermes-agent \
-  --manifest manifests/upstream-v2026.8.3.yaml \
-  --profile profiles/v2026.8.3-upstream-fixes.yaml
+  --manifest manifests/upstream-v2026.8.31.yaml \
+  --profile profiles/v2026.8.31-upstream-fixes.yaml
 ```
 
 Headless mode for CI/scripts:
@@ -41,8 +41,8 @@ Headless mode for CI/scripts:
 ```bash
 python3 scripts/update.py \
   --repo ~/.hermes/hermes-agent \
-  --manifest manifests/upstream-v2026.8.3.yaml \
-  --profile profiles/v2026.8.3-upstream-fixes.yaml
+  --manifest manifests/upstream-v2026.8.31.yaml \
+  --profile profiles/v2026.8.31-upstream-fixes.yaml
 ```
 
 The default update check is safe: it fetches upstream metadata, clones the upstream candidate into `/tmp`, checks the selected patch set there, and writes a report under `reports/`. It does not apply patches or merge upstream into your live checkout.
@@ -114,8 +114,8 @@ python3 scripts/verify.py --self-check
 
 python3 scripts/tui.py \
   --repo ~/.hermes/hermes-agent \
-  --manifest manifests/upstream-v2026.8.3.yaml \
-  --profile profiles/v2026.8.3-upstream-fixes.yaml
+  --manifest manifests/upstream-v2026.8.31.yaml \
+  --profile profiles/v2026.8.31-upstream-fixes.yaml
 ```
 
 If you prefer non-interactive output:
@@ -123,8 +123,8 @@ If you prefer non-interactive output:
 ```bash
 python3 scripts/update.py \
   --repo ~/.hermes/hermes-agent \
-  --manifest manifests/upstream-v2026.8.3.yaml \
-  --profile profiles/v2026.8.3-upstream-fixes.yaml
+  --manifest manifests/upstream-v2026.8.31.yaml \
+  --profile profiles/v2026.8.31-upstream-fixes.yaml
 ```
 
 For a single patch:
@@ -132,8 +132,8 @@ For a single patch:
 ```bash
 python3 scripts/update.py \
   --repo ~/.hermes/hermes-agent \
-  --manifest manifests/upstream-v2026.8.3.yaml \
-  --patch personal-overlay-v2026.8.3
+  --manifest manifests/upstream-v2026.8.31.yaml \
+  --patch personal-overlay-v2026.8.31
 ```
 
 ## Patch status meanings

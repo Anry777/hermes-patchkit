@@ -13,8 +13,8 @@
       "file": "patches/v2026.8.31/010-personal-overlay.patch",
       "title_en": "Personal Hermes overlay for v2026.8.31",
       "title_ru": "Personal Hermes overlay для v2026.8.31",
-      "description_en": "Carries still-needed local semantics on top of upstream v2026.8.31: root-global auth store, credential-pool safety, Telegram overflow first-chunk flood-control duplicate guard, MAX/MAX-userbot plugins with scoped TLS CA-bundle support, API server provider proxy/Codex Responses proxy with required Codex headers, configured LSP WebSocket transport, VibeMode provider routing metadata, explicit gateway local-file delivery safety, idle/daily reset context continuity, and lazy MCP SDK recovery.",
-      "description_ru": "Переносит нужные local semantics поверх upstream v2026.8.31: root-global auth store, credential-pool safety, guard от Telegram overflow duplicate при first-chunk flood-control, MAX/MAX-userbot plugins со scoped TLS CA bundle, API server provider proxy/Codex Responses proxy с обязательными Codex headers, configured LSP WebSocket transport, VibeMode provider routing, explicit gateway local-file delivery safety, continuity контекста через idle/daily reset и recovery lazy MCP SDK.",
+      "description_en": "Carries still-needed local semantics on top of upstream v2026.8.31: root-global auth store, credential-pool safety, Telegram overflow first-chunk flood-control duplicate guard, MAX/MAX-userbot plugins with scoped TLS CA-bundle support, API server provider proxy/Codex Responses proxy with required Codex headers, configured LSP WebSocket transport, generic provider routing metadata, explicit gateway local-file delivery safety, idle/daily reset context continuity, and lazy MCP SDK recovery. VibeMode is retired at the operator's request; generic provider extension support remains.",
+      "description_ru": "Переносит нужные local semantics поверх upstream v2026.8.31: root-global auth store, credential-pool safety, guard от Telegram overflow duplicate при first-chunk flood-control, MAX/MAX-userbot plugins со scoped TLS CA bundle, API server provider proxy/Codex Responses proxy с обязательными Codex headers, configured LSP WebSocket transport, общие provider routing metadata, explicit gateway local-file delivery safety, continuity контекста через idle/daily reset и recovery lazy MCP SDK. VibeMode снят по запросу оператора; общая поддержка provider extensions сохранена.",
       "category": "personal",
       "track": "local-overlay",
       "optional": true,
@@ -35,7 +35,6 @@
         "provider-plugin-model-switch",
         "gateway-explicit-media-delivery-safety",
         "gateway-auto-reset-context-continuity",
-        "vibemode-provider-plugin",
         "mcp-lazy-sdk-recovery"
       ],
       "verification": {
@@ -45,10 +44,9 @@
           "tests/gateway/test_api_server_provider_proxy.py",
           "tests/gateway/test_session_reset_notify.py",
           "tests/hermes_cli/test_model_switch_custom_providers.py",
-          "tests/hermes_cli/test_vibemode_auth.py",
           "tests/providers/test_provider_profiles.py",
           "tests/providers/test_plugin_discovery.py",
-          "tests/run_agent/test_vibemode_provider_headers.py",
+          "tests/patchkit/test_provider_extension_contracts.py",
           "tests/gateway/test_auto_upload_local_paths.py",
           "tests/plugins/test_max_platform_plugin.py",
           "tests/gateway/test_media_download_retry.py",
@@ -60,7 +58,7 @@
       "impact": [
         "Auth remains root-global by design; profile-local auth.json is not authoritative on this host.",
         "codex-responses-proxy/provider-proxy remains available for OpenAI-compatible and Responses-native clients.",
-        "VibeMode Claude slugs use the native Anthropic Messages endpoint; OpenAI-wire requests remove only X-Stainless SDK metadata at the final HTTPX boundary.",
+        "Generic provider model metadata, Messages headers and opt-in HTTP request header filters remain available without bundling the retired provider.",
         "MAX overlays remain in the personal overlay; Telegram userbot remains separately optional."
       ]
     },

@@ -71,7 +71,7 @@ index 58cc307ff..fc916b1c9 100644
      # which honors Retry-After and applies adaptive/jittered backoff. The OpenAI
      # SDK default (max_retries=2) uses its own 1-2s backoff that ignores
 diff --git a/agent/anthropic_adapter.py b/agent/anthropic_adapter.py
-index ebdb5cff2..776f623e0 100644
+index ebdb5cff2..5aa506ef1 100644
 --- a/agent/anthropic_adapter.py
 +++ b/agent/anthropic_adapter.py
 @@ -645,6 +645,7 @@ def build_anthropic_client(
@@ -88,7 +88,7 @@ index ebdb5cff2..776f623e0 100644
  
 +    ``default_headers`` carries provider-profile client headers for
 +    Anthropic-compatible third-party endpoints.  This is intentionally a
-+    client-level merge so WAF-facing headers such as VibeMode's stable
++    client-level merge so provider-specific headers such as a stable
 +    User-Agent reach the Messages transport just like they already reach the
 +    OpenAI-compatible transports.
 +
@@ -107,30 +107,6 @@ index ebdb5cff2..776f623e0 100644
      client = _anthropic_sdk.Anthropic(**kwargs)
      # Bearer-only construction leaves ``api_key`` unset, so the SDK fills it
      # from ``ANTHROPIC_API_KEY`` (Hermes loads that into the process env from
-diff --git a/agent/anthropic_endpoints.py b/agent/anthropic_endpoints.py
-index 3cf3e10c6..eb22d682a 100644
---- a/agent/anthropic_endpoints.py
-+++ b/agent/anthropic_endpoints.py
-@@ -188,8 +188,9 @@ def _requires_bearer_auth(base_url: str | None) -> bool:
-     Some third-party /anthropic endpoints implement Anthropic's Messages API but
-     require Authorization: Bearer instead of Anthropic's native x-api-key header.
-     MiniMax's global and China Anthropic-compatible endpoints, Azure AI
--    Foundry's Anthropic-style endpoint, Palantir Foundry's LLM proxy, and Nous
--    Portal's Messages route follow this pattern.
-+    Foundry's Anthropic-style endpoint, Palantir Foundry's LLM proxy, Nous
-+    Portal's Messages route, and VibeMode's Messages gateway follow this
-+    pattern.
-     """
-     if _is_nous_portal_endpoint(base_url):
-         return True
-@@ -199,6 +200,7 @@ def _requires_bearer_auth(base_url: str | None) -> bool:
-     normalized = normalized.rstrip("/").lower()
-     return (
-         normalized.startswith(("https://api.minimax.io/anthropic", "https://api.minimaxi.com/anthropic"))
-+        or base_url_host_matches(normalized, "api.vibemode.top")
-         or "azure.com" in normalized
-         # Palantir Foundry LLM proxy (<org>.palantirfoundry.com/api/v2/llm/proxy/anthropic)
-         # rejects x-api-key with 401 and requires Authorization: Bearer.
 diff --git a/agent/auxiliary_client.py b/agent/auxiliary_client.py
 index 890174733..e344b5b5d 100644
 --- a/agent/auxiliary_client.py
@@ -4286,184 +4262,6 @@ index 4bd9d583b..9201918dc 100644
  # Named-profile deletion must survive stale mkdir from live serve/logging.
  # The marker lives beside the profile dir, not inside it, so rmtree cannot
  # erase the fact that the profile was deleted.
-diff --git a/plugins/model-providers/vibemode/__init__.py b/plugins/model-providers/vibemode/__init__.py
-new file mode 100644
-index 000000000..1162a76c6
---- /dev/null
-+++ b/plugins/model-providers/vibemode/__init__.py
-@@ -0,0 +1,162 @@
-+"""VibeMode provider profile."""
-+
-+from __future__ import annotations
-+
-+from providers import register_provider
-+from providers.base import ProviderProfile
-+
-+
-+VIBEMODE_MODEL_PROPERTIES = {
-+    # Chat Completions-first models. VibeMode also exposes /v1/responses for
-+    # these, but the provider marks their primary API as Chat.
-+    "deepseek-v4-flash": {
-+        "context_length": 1_000_000,
-+        "api_mode": "chat_completions",
-+        "endpoint_kinds": ("chat_completions", "responses"),
-+        "capabilities": ("chat", "reasoning", "tools"),
-+    },
-+    "deepseek-v4-pro": {
-+        "context_length": 1_000_000,
-+        "api_mode": "chat_completions",
-+        "endpoint_kinds": ("chat_completions", "responses"),
-+        "capabilities": ("chat", "reasoning", "tools"),
-+    },
-+    "glm-5.1": {
-+        "context_length": 203_000,
-+        "api_mode": "chat_completions",
-+        "endpoint_kinds": ("chat_completions", "responses"),
-+        "capabilities": ("chat", "reasoning", "tools"),
-+    },
-+    "glm-5.2": {
-+        "context_length": 203_000,
-+        "api_mode": "chat_completions",
-+        "endpoint_kinds": ("chat_completions", "responses"),
-+        "capabilities": ("chat", "reasoning", "tools"),
-+    },
-+    "kimi-k2.6": {
-+        "context_length": 262_000,
-+        "api_mode": "chat_completions",
-+        "endpoint_kinds": ("chat_completions", "responses"),
-+        "capabilities": ("chat", "vision", "reasoning"),
-+    },
-+    "mimo-v2.5": {
-+        "context_length": 1_000_000,
-+        "api_mode": "chat_completions",
-+        "endpoint_kinds": ("chat_completions", "responses"),
-+        "capabilities": ("chat", "reasoning", "tools"),
-+    },
-+    "mimo-v2.5-pro": {
-+        "context_length": 1_000_000,
-+        "api_mode": "chat_completions",
-+        "endpoint_kinds": ("chat_completions", "responses"),
-+        "capabilities": ("chat", "reasoning", "tools"),
-+    },
-+    # Responses-first GPT models.
-+    "gpt-5.4": {
-+        "context_length": 272_000,
-+        "api_mode": "codex_responses",
-+        "endpoint_kinds": ("responses", "chat_completions"),
-+        "capabilities": ("chat", "vision", "reasoning"),
-+    },
-+    "gpt-5.4-mini": {
-+        "context_length": 272_000,
-+        "api_mode": "codex_responses",
-+        "endpoint_kinds": ("responses", "chat_completions"),
-+        "capabilities": ("chat", "vision", "reasoning"),
-+    },
-+    "gpt-5.5": {
-+        "context_length": 272_000,
-+        "api_mode": "codex_responses",
-+        "endpoint_kinds": ("responses", "chat_completions"),
-+        "capabilities": ("chat", "vision", "reasoning"),
-+    },
-+    # Anthropic Messages-first models.
-+    "minimax-m3": {
-+        "context_length": 1_000_000,
-+        "api_mode": "anthropic_messages",
-+        "endpoint_kinds": ("messages",),
-+        "capabilities": ("chat", "vision", "reasoning"),
-+    },
-+    # VibeMode routes Anthropic's Claude slugs only through the native
-+    # Messages gateway (/v1/messages).  Sending them to the OpenAI-compatible
-+    # /v1/chat/completions or /v1/responses endpoints returns
-+    # ``upstream_rejected``.  Keep every cataloged Claude slug pinned to
-+    # anthropic_messages so provider-profile api_mode resolution never falls
-+    # back to the chat_completions default for them.
-+    "claude-fable": {
-+        "context_length": 1_000_000,
-+        "api_mode": "anthropic_messages",
-+        "endpoint_kinds": ("messages",),
-+        "capabilities": ("chat", "vision", "reasoning"),
-+    },
-+    "claude-fable-5": {
-+        "context_length": 1_000_000,
-+        "api_mode": "anthropic_messages",
-+        "endpoint_kinds": ("messages",),
-+        "capabilities": ("chat", "vision", "reasoning"),
-+    },
-+    "claude-sonnet-5": {
-+        "context_length": 1_000_000,
-+        "api_mode": "anthropic_messages",
-+        "endpoint_kinds": ("messages",),
-+        "capabilities": ("chat", "vision", "reasoning"),
-+    },
-+    "claude-opus-4-8": {
-+        "context_length": 1_000_000,
-+        "api_mode": "anthropic_messages",
-+        "endpoint_kinds": ("messages",),
-+        "capabilities": ("chat", "vision", "reasoning"),
-+    },
-+    "qwen3.7-max": {
-+        "context_length": 1_000_000,
-+        "api_mode": "anthropic_messages",
-+        "endpoint_kinds": ("messages",),
-+        "capabilities": ("chat", "reasoning", "tools"),
-+    },
-+    "qwen3.7-plus": {
-+        "context_length": 1_000_000,
-+        "api_mode": "anthropic_messages",
-+        "endpoint_kinds": ("messages",),
-+        "capabilities": ("chat", "reasoning", "tools"),
-+    },
-+}
-+
-+
-+vibemode = ProviderProfile(
-+    name="vibemode",
-+    display_name="VibeMode",
-+    description="Multi-model gateway with Chat, Responses, and Messages endpoints",
-+    signup_url="https://vibemod.pro/",
-+    api_mode="chat_completions",
-+    env_vars=("VIBEMODE_API_KEY", "VIBEMODE_BASE_URL"),
-+    base_url="https://api.vibemode.top/v1",
-+    auth_type="api_key",
-+    # Cloudflare in front of VibeMode blocks the OpenAI Python SDK's default
-+    # ``OpenAI/Python ...`` User-Agent on /v1/responses. Send a stable Hermes UA
-+    # from the provider profile instead of relying on SDK defaults.
-+    default_headers={"User-Agent": "HermesAgent/1.0"},
-+    # Some VibeMode credentials reject OpenAI SDK identity metadata as an
-+    # authentication error even when the same key and payload work over raw HTTP.
-+    request_header_prefixes_to_strip=("x-stainless-",),
-+    # The model catalog is intentionally dynamic via /v1/models.  These maps are
-+    # metadata overlays for known VibeMode slugs, not the source of truth for the
-+    # list of available models.
-+    model_context_lengths={
-+        model: int(props["context_length"])
-+        for model, props in VIBEMODE_MODEL_PROPERTIES.items()
-+    },
-+    model_api_modes={
-+        model: str(props["api_mode"])
-+        for model, props in VIBEMODE_MODEL_PROPERTIES.items()
-+    },
-+    model_capabilities={
-+        model: tuple(props["capabilities"])
-+        for model, props in VIBEMODE_MODEL_PROPERTIES.items()
-+    },
-+    model_endpoint_kinds={
-+        model: tuple(props["endpoint_kinds"])
-+        for model, props in VIBEMODE_MODEL_PROPERTIES.items()
-+    },
-+)
-+
-+register_provider(vibemode)
-diff --git a/plugins/model-providers/vibemode/plugin.yaml b/plugins/model-providers/vibemode/plugin.yaml
-new file mode 100644
-index 000000000..eb249d6d3
---- /dev/null
-+++ b/plugins/model-providers/vibemode/plugin.yaml
-@@ -0,0 +1,4 @@
-+name: vibemode-provider
-+kind: model-provider
-+version: 1.0.0
-+description: VibeMode multi-model provider for Chat, Responses, and Messages endpoints
 diff --git a/plugins/platforms/max/__init__.py b/plugins/platforms/max/__init__.py
 new file mode 100644
 index 000000000..d4f1d7bf0
@@ -6751,7 +6549,7 @@ index f6dc8bc8b..9bc401988 100644
                              "[%s] Overflow split: MarkdownV2 first-chunk edit "
                              "failed, falling back to plain text: %s",
 diff --git a/providers/base.py b/providers/base.py
-index 5d14868eb..48f85011c 100644
+index 5d14868eb..d7de5e154 100644
 --- a/providers/base.py
 +++ b/providers/base.py
 @@ -83,12 +83,29 @@ class ProviderProfile:
@@ -6792,7 +6590,7 @@ index 5d14868eb..48f85011c 100644
 +    def _normalize_model_key(model: str | None) -> str:
 +        """Normalize a model id for metadata map lookups.
 +
-+        Provider prefixes such as ``openrouter/foo`` or ``vibemode:foo`` are
++        Provider prefixes such as ``openrouter/foo`` or ``provider:foo`` are
 +        display/routing hints, not part of the bare model slug stored in
 +        provider-profile metadata.
 +        """
@@ -7185,10 +6983,10 @@ index 000000000..9be5d5bb9
 +        await asyncio.wait_for(transport.start(), timeout=1.0)
 diff --git a/tests/gateway/test_api_server_provider_proxy.py b/tests/gateway/test_api_server_provider_proxy.py
 new file mode 100644
-index 000000000..45ff36e6b
+index 000000000..de6cdf670
 --- /dev/null
 +++ b/tests/gateway/test_api_server_provider_proxy.py
-@@ -0,0 +1,1260 @@
+@@ -0,0 +1,1268 @@
 +"""Tests for API Server provider_proxy mode."""
 +
 +import json
@@ -7234,15 +7032,23 @@ index 000000000..45ff36e6b
 +    )
 +
 +
-+def test_vibemode_proxy_client_uses_profile_headers_and_request_filter():
++def test_proxy_client_uses_profile_headers_and_request_filter(monkeypatch):
 +    import httpx
++    from providers.base import ProviderProfile
++
++    profile = ProviderProfile(
++        name="test-proxy-provider",
++        default_headers={"User-Agent": "HermesAgent/1.0"},
++        request_header_prefixes_to_strip=("x-stainless-",),
++    )
++    monkeypatch.setattr("providers.get_provider_profile", lambda name: profile)
 +
 +    target = ResolvedProxyTarget(
 +        public_id="glm-5.2",
-+        provider="vibemode",
++        provider="test-proxy-provider",
 +        model="glm-5.2",
 +        api_mode="chat_completions",
-+        base_url="https://api.vibemode.top/v1",
++        base_url="https://provider.example/v1",
 +        api_key="sk-redacted",
 +        runtime={},
 +    )
@@ -7263,7 +7069,7 @@ index 000000000..45ff36e6b
 +    try:
 +        request = httpx.Request(
 +            "POST",
-+            "https://api.vibemode.top/v1/chat/completions",
++            "https://provider.example/v1/chat/completions",
 +            headers={
 +                "Authorization": "Bearer sk-redacted",
 +                "X-Stainless-Lang": "python",
@@ -8959,102 +8765,6 @@ index 0a42a3795..99a62ec9c 100644
  
  
  _MOCK_VALIDATION = {
-diff --git a/tests/hermes_cli/test_vibemode_auth.py b/tests/hermes_cli/test_vibemode_auth.py
-new file mode 100644
-index 000000000..2e74dd888
---- /dev/null
-+++ b/tests/hermes_cli/test_vibemode_auth.py
-@@ -0,0 +1,90 @@
-+"""Tests for VibeMode auth and runtime provider wiring."""
-+
-+from __future__ import annotations
-+
-+import json
-+
-+
-+def test_auth_add_vibemode_api_key_resolves_dynamic_runtime(tmp_path, monkeypatch):
-+    hermes_home = tmp_path / "hermes"
-+    hermes_home.mkdir(parents=True, exist_ok=True)
-+    (hermes_home / "auth.json").write_text(json.dumps({"version": 1, "providers": {}}))
-+    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
-+    monkeypatch.delenv("VIBEMODE_API_KEY", raising=False)
-+    monkeypatch.delenv("VIBEMODE_BASE_URL", raising=False)
-+
-+    from hermes_cli.auth import PROVIDER_REGISTRY, resolve_provider
-+    from hermes_cli.auth_commands import auth_add_command
-+    from hermes_cli.runtime_provider import resolve_runtime_provider
-+
-+    assert resolve_provider("vibemode") == "vibemode"
-+    assert "vibemode" in PROVIDER_REGISTRY
-+
-+    class _Args:
-+        provider = "vibemode"
-+        auth_type = "api-key"
-+        api_key = "vm-test-key"
-+        label = "vm"
-+
-+    auth_add_command(_Args())
-+
-+    payload = json.loads((hermes_home / "auth.json").read_text())
-+    entry = payload["credential_pool"]["vibemode"][0]
-+    assert entry["label"] == "vm"
-+    assert entry["access_token"] == "vm-test-key"
-+    assert entry["base_url"] == "https://api.vibemode.top/v1"
-+
-+    runtime = resolve_runtime_provider(requested="vibemode", target_model="gpt-5.5")
-+    assert runtime["provider"] == "vibemode"
-+    assert runtime["api_mode"] == "codex_responses"
-+    assert runtime["base_url"] == "https://api.vibemode.top/v1"
-+    assert runtime["api_key"] == "vm-test-key"
-+
-+
-+def test_vibemode_routes_known_models_to_their_api_surfaces(tmp_path, monkeypatch):
-+    hermes_home = tmp_path / "hermes"
-+    hermes_home.mkdir(parents=True, exist_ok=True)
-+    (hermes_home / "auth.json").write_text(json.dumps({"version": 1, "providers": {}}))
-+    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
-+
-+    from hermes_cli.auth_commands import auth_add_command
-+    from hermes_cli.runtime_provider import resolve_runtime_provider
-+
-+    class _Args:
-+        provider = "vibemode"
-+        auth_type = "api-key"
-+        api_key = "vm-test-key"
-+        label = "vm"
-+
-+    auth_add_command(_Args())
-+
-+    assert resolve_runtime_provider(
-+        requested="vibemode", target_model="deepseek-v4-pro"
-+    )["api_mode"] == "chat_completions"
-+    assert resolve_runtime_provider(
-+        requested="vibemode", target_model="gpt-5.4-mini"
-+    )["api_mode"] == "codex_responses"
-+    assert resolve_runtime_provider(
-+        requested="vibemode", target_model="minimax-m3"
-+    )["api_mode"] == "anthropic_messages"
-+
-+
-+def test_vibemode_unknown_model_uses_provider_default_not_catalog_overlay(tmp_path, monkeypatch):
-+    hermes_home = tmp_path / "hermes"
-+    hermes_home.mkdir(parents=True, exist_ok=True)
-+    (hermes_home / "auth.json").write_text(json.dumps({"version": 1, "providers": {}}))
-+    monkeypatch.setenv("HERMES_HOME", str(hermes_home))
-+
-+    from hermes_cli.auth_commands import auth_add_command
-+    from hermes_cli.runtime_provider import resolve_runtime_provider
-+
-+    class _Args:
-+        provider = "vibemode"
-+        auth_type = "api-key"
-+        api_key = "vm-test-key"
-+        label = "vm"
-+
-+    auth_add_command(_Args())
-+
-+    runtime = resolve_runtime_provider(requested="vibemode", target_model="new-live-model")
-+    assert runtime["api_mode"] == "chat_completions"
 diff --git a/tests/patchkit/test_auth_shared_root.py b/tests/patchkit/test_auth_shared_root.py
 new file mode 100644
 index 000000000..be3a93edc
@@ -9237,6 +8947,104 @@ index 000000000..6b6cc8460
 +    dead = next(e for e in stored["credential_pool"]["openai-codex"] if e["id"] == "dead")
 +    assert dead["last_status"] == STATUS_DEAD
 +    assert dead.get("last_error_reset_at") is None
+diff --git a/tests/patchkit/test_provider_extension_contracts.py b/tests/patchkit/test_provider_extension_contracts.py
+new file mode 100644
+index 000000000..b38745f09
+--- /dev/null
++++ b/tests/patchkit/test_provider_extension_contracts.py
+@@ -0,0 +1,92 @@
++"""Provider retirement must preserve generic extension behavior."""
++
++from types import SimpleNamespace
++from unittest.mock import MagicMock, patch
++
++import httpx
++import pytest
++
++
++def test_retired_provider_is_not_registered_or_special_cased():
++    from providers import get_provider_profile
++    from agent.anthropic_endpoints import _requires_bearer_auth
++
++    assert get_provider_profile("vibemode") is None
++    assert not _requires_bearer_auth("https://api.vibemode.top/v1")
++    assert _requires_bearer_auth("https://api.minimax.io/anthropic")
++
++
++@pytest.fixture
++def provider_profile(monkeypatch):
++    from providers.base import ProviderProfile
++
++    profile = ProviderProfile(
++        name="test-header-provider",
++        base_url="https://provider.example/v1",
++        default_headers={"User-Agent": "TestProvider/1.0"},
++        request_header_prefixes_to_strip=("x-stainless-",),
++        model_api_modes={"messages-model": "anthropic_messages"},
++        model_context_lengths={"messages-model": 32768},
++    )
++    monkeypatch.setattr(
++        "providers.get_provider_profile",
++        lambda name: profile if name == profile.name else None,
++    )
++    return profile
++
++
++def test_provider_model_metadata_accepts_display_prefixes(provider_profile):
++    assert provider_profile.get_model_api_mode("test-header-provider:messages-model") == "anthropic_messages"
++    assert provider_profile.get_model_context_length("messages-model") == 32768
++    assert provider_profile.get_model_api_mode("unknown-model") is None
++
++
++def test_anthropic_client_preserves_provider_headers_and_beta(monkeypatch):
++    from agent import anthropic_adapter
++
++    captured = {}
++
++    class FakeAnthropic:
++        def __init__(self, **kwargs):
++            captured.update(kwargs)
++
++    monkeypatch.setattr(anthropic_adapter, "_anthropic_sdk", SimpleNamespace(Anthropic=FakeAnthropic))
++    monkeypatch.setattr(anthropic_adapter, "normalize_proxy_env_vars", lambda: None)
++    monkeypatch.setattr(anthropic_adapter, "_common_betas_for_base_url", lambda *a, **kw: ["test-beta"])
++    anthropic_adapter.build_anthropic_client(
++        "test-key", "https://provider.example/v1",
++        default_headers={"User-Agent": "TestProvider/1.0"},
++    )
++    assert captured["default_headers"]["User-Agent"] == "TestProvider/1.0"
++    assert captured["default_headers"]["anthropic-beta"] == "test-beta"
++
++
++@pytest.mark.parametrize("provider", ["test-header-provider", "unfiltered-provider"])
++def test_main_client_filter_is_provider_scoped(provider_profile, provider):
++    from agent.agent_runtime_helpers import create_openai_client
++
++    with httpx.Client() as transport:
++        agent = SimpleNamespace(
++            provider=provider,
++            _build_keepalive_http_client=lambda *a, **kw: transport,
++            _client_log_context=lambda: "test",
++        )
++        with patch("run_agent.OpenAI", return_value=MagicMock()):
++            create_openai_client(agent, {"api_key": "test-key", "base_url": provider_profile.base_url}, reason="test", shared=False)
++        request = httpx.Request("POST", provider_profile.base_url, headers={"Authorization": "Bearer test-key", "X-Stainless-Lang": "python"})
++        for hook in transport.event_hooks.get("request", []):
++            hook(request)
++        assert ("x-stainless-lang" not in request.headers) == (provider == provider_profile.name)
++        assert request.headers["authorization"] == "Bearer test-key"
++
++
++def test_auxiliary_client_preserves_header_filter(provider_profile):
++    from agent.auxiliary_client import _openai_http_client_kwargs
++
++    kwargs = _openai_http_client_kwargs(provider_profile.base_url, provider_id=provider_profile.name)
++    with kwargs["http_client"] as transport:
++        request = httpx.Request("POST", provider_profile.base_url, headers={"X-Stainless-Runtime": "CPython", "Authorization": "Bearer test-key"})
++        for hook in transport.event_hooks.get("request", []):
++            hook(request)
++        assert "x-stainless-runtime" not in request.headers
++        assert request.headers["authorization"] == "Bearer test-key"
 diff --git a/tests/plugins/test_max_platform_plugin.py b/tests/plugins/test_max_platform_plugin.py
 new file mode 100644
 index 000000000..d8ee6ede6
@@ -10079,369 +9887,6 @@ index 000000000..a048a9c22
 +    payloads = [button["payload"] for row in keyboard["payload"]["buttons"] for button in row]
 +    assert payloads == ["ea:once:1", "ea:session:1", "ea:always:1", "ea:deny:1"]
 +    assert all("rm -rf" not in payload for payload in payloads)
-diff --git a/tests/providers/test_plugin_discovery.py b/tests/providers/test_plugin_discovery.py
-index b72576451..e867b25ab 100644
---- a/tests/providers/test_plugin_discovery.py
-+++ b/tests/providers/test_plugin_discovery.py
-@@ -70,7 +70,7 @@ def test_all_profiles_register():
-     for required in (
-         "openrouter", "anthropic", "custom", "bedrock", "openai-codex",
-         "minimax-oauth", "gmi", "xiaomi", "alibaba-coding-plan", "fireworks",
--        "nebius-token-factory",
-+        "nebius-token-factory", "vibemode",
-     ):
-         assert required in names, f"Missing profile: {required}"
- 
-diff --git a/tests/run_agent/test_vibemode_provider_headers.py b/tests/run_agent/test_vibemode_provider_headers.py
-new file mode 100644
-index 000000000..21b785257
---- /dev/null
-+++ b/tests/run_agent/test_vibemode_provider_headers.py
-@@ -0,0 +1,344 @@
-+"""VibeMode provider-profile headers must reach every API surface."""
-+
-+from __future__ import annotations
-+
-+from unittest.mock import MagicMock, patch
-+
-+
-+def test_build_anthropic_client_merges_provider_default_headers(monkeypatch):
-+    """Provider defaults such as VibeMode's WAF-safe UA must survive on Messages."""
-+    from agent import anthropic_adapter
-+
-+    captured = {}
-+
-+    class _FakeAnthropic:
-+        def __init__(self, **kwargs):
-+            captured.update(kwargs)
-+
-+    class _FakeAnthropicSdk:
-+        Anthropic = _FakeAnthropic
-+
-+    monkeypatch.setattr(anthropic_adapter, "_anthropic_sdk", _FakeAnthropicSdk)
-+    monkeypatch.setattr(anthropic_adapter, "normalize_proxy_env_vars", lambda: None)
-+
-+    anthropic_adapter.build_anthropic_client(
-+        "sk-vibemode",
-+        "https://api.vibemode.top/v1",
-+        default_headers={"User-Agent": "HermesAgent/1.0"},
-+    )
-+
-+    assert captured["auth_token"] == "sk-vibemode"
-+    assert "api_key" not in captured
-+    assert captured["default_headers"]["User-Agent"] == "HermesAgent/1.0"
-+
-+
-+def test_build_anthropic_client_preserves_anthropic_beta_when_merging_headers(monkeypatch):
-+    """Merging provider headers must not clobber Anthropic beta headers."""
-+    from agent import anthropic_adapter
-+
-+    captured = {}
-+
-+    class _FakeAnthropic:
-+        def __init__(self, **kwargs):
-+            captured.update(kwargs)
-+
-+    class _FakeAnthropicSdk:
-+        Anthropic = _FakeAnthropic
-+
-+    monkeypatch.setattr(anthropic_adapter, "_anthropic_sdk", _FakeAnthropicSdk)
-+    monkeypatch.setattr(anthropic_adapter, "normalize_proxy_env_vars", lambda: None)
-+    monkeypatch.setattr(
-+        anthropic_adapter,
-+        "_common_betas_for_base_url",
-+        lambda *_args, **_kwargs: ["fine-grained-tool-streaming-2025-05-14"],
-+    )
-+
-+    anthropic_adapter.build_anthropic_client(
-+        "sk-vibemode",
-+        "https://api.vibemode.top/v1",
-+        default_headers={"User-Agent": "HermesAgent/1.0"},
-+    )
-+
-+    assert captured["default_headers"]["User-Agent"] == "HermesAgent/1.0"
-+    assert captured["default_headers"]["anthropic-beta"] == "fine-grained-tool-streaming-2025-05-14"
-+
-+
-+def test_vibemode_anthropic_mode_agent_init_passes_provider_headers():
-+    """qwen3.7-max uses anthropic_messages, so init must pass VibeMode UA."""
-+    captured = {}
-+
-+    def _fake_build_anthropic_client(*args, **kwargs):
-+        captured.update(kwargs)
-+        return MagicMock()
-+
-+    with (
-+        patch("run_agent.get_tool_definitions", return_value=[]),
-+        patch("run_agent.check_toolset_requirements", return_value={}),
-+        patch("agent.anthropic_adapter.build_anthropic_client", side_effect=_fake_build_anthropic_client),
-+    ):
-+        from run_agent import AIAgent
-+
-+        AIAgent(
-+            api_key="sk-vibemode",
-+            base_url="https://api.vibemode.top/v1",
-+            provider="vibemode",
-+            api_mode="anthropic_messages",
-+            model="qwen3.7-max",
-+            quiet_mode=True,
-+            skip_context_files=True,
-+            skip_memory=True,
-+        )
-+
-+    assert captured["default_headers"] == {"User-Agent": "HermesAgent/1.0"}
-+
-+
-+def test_vibemode_cloudflare_403_does_not_exhaust_credential_pool():
-+    """WAF 403 is a transport/header problem, not evidence that the key is dead."""
-+    from agent.error_classifier import FailoverReason
-+    from run_agent import AIAgent
-+
-+    agent = AIAgent(
-+        api_key="sk-vibemode",
-+        base_url="https://api.vibemode.top/v1",
-+        provider="vibemode",
-+        api_mode="chat_completions",
-+        model="qwen3.7-max",
-+        quiet_mode=True,
-+        skip_context_files=True,
-+        skip_memory=True,
-+    )
-+
-+    calls = {"refresh": 0, "rotate": 0}
-+
-+    class _FakePool:
-+        provider = "vibemode"
-+
-+        def try_refresh_current(self):
-+            calls["refresh"] += 1
-+            return None
-+
-+        def mark_exhausted_and_rotate(self, **_kwargs):
-+            calls["rotate"] += 1
-+            return None
-+
-+        def has_available(self):
-+            return True
-+
-+    agent._credential_pool = _FakePool()
-+
-+    recovered, retried_429 = agent._recover_with_credential_pool(
-+        status_code=403,
-+        has_retried_429=False,
-+        classified_reason=FailoverReason.auth,
-+        error_context={"message": "Your request was blocked.", "reason": "error code: 1010"},
-+    )
-+
-+    assert recovered is False
-+    assert retried_429 is False
-+    assert calls == {"refresh": 0, "rotate": 0}
-+
-+
-+def _build_openai_client_for_header_probe(provider: str):
-+    """Build the main-agent client and return its owned HTTPX transport."""
-+    from types import SimpleNamespace
-+
-+    import httpx
-+
-+    from agent.agent_runtime_helpers import create_openai_client
-+
-+    transport = httpx.Client()
-+    captured = {}
-+
-+    def _fake_openai(**kwargs):
-+        captured.update(kwargs)
-+        return MagicMock()
-+
-+    agent = SimpleNamespace(
-+        provider=provider,
-+        _build_keepalive_http_client=lambda *_args, **_kwargs: transport,
-+        _client_log_context=lambda: f"provider={provider}",
-+    )
-+    with patch("run_agent.OpenAI", side_effect=_fake_openai):
-+        create_openai_client(
-+            agent,
-+            {
-+                "api_key": "sk-redacted",
-+                "base_url": "https://api.vibemode.top/v1",
-+                "default_headers": {"User-Agent": "HermesAgent/1.0"},
-+            },
-+            reason="test",
-+            shared=False,
-+        )
-+
-+    assert captured["http_client"] is transport
-+    return transport
-+
-+
-+def test_vibemode_main_client_strips_openai_sdk_metadata_headers():
-+    """VibeMode GLM must not receive X-Stainless metadata added by the SDK."""
-+    import httpx
-+
-+    transport = _build_openai_client_for_header_probe("vibemode")
-+    try:
-+        request = httpx.Request(
-+            "POST",
-+            "https://api.vibemode.top/v1/chat/completions",
-+            headers={
-+                "Authorization": "Bearer sk-redacted",
-+                "User-Agent": "HermesAgent/1.0",
-+                "X-Stainless-Lang": "python",
-+                "X-Stainless-Package-Version": "2.24.0",
-+            },
-+        )
-+        for hook in transport.event_hooks.get("request", []):
-+            hook(request)
-+
-+        assert "x-stainless-lang" not in request.headers
-+        assert "x-stainless-package-version" not in request.headers
-+        assert request.headers["authorization"] == "Bearer sk-redacted"
-+        assert request.headers["user-agent"] == "HermesAgent/1.0"
-+    finally:
-+        transport.close()
-+
-+
-+def test_non_vibemode_main_client_preserves_openai_sdk_metadata_headers():
-+    """The transport workaround must not alter requests for other providers."""
-+    import httpx
-+
-+    transport = _build_openai_client_for_header_probe("openrouter")
-+    try:
-+        request = httpx.Request(
-+            "POST",
-+            "https://openrouter.ai/api/v1/chat/completions",
-+            headers={"X-Stainless-Lang": "python"},
-+        )
-+        for hook in transport.event_hooks.get("request", []):
-+            hook(request)
-+
-+        assert request.headers["x-stainless-lang"] == "python"
-+    finally:
-+        transport.close()
-+
-+
-+def test_vibemode_aux_client_strips_openai_sdk_metadata_headers():
-+    """Auxiliary OpenAI clients must honor the same provider transport quirk."""
-+    import httpx
-+
-+    from agent.auxiliary_client import _openai_http_client_kwargs
-+
-+    kwargs = _openai_http_client_kwargs(
-+        "https://api.vibemode.top/v1",
-+        provider_id="vibemode",
-+    )
-+    transport = kwargs["http_client"]
-+    try:
-+        request = httpx.Request(
-+            "POST",
-+            "https://api.vibemode.top/v1/chat/completions",
-+            headers={
-+                "Authorization": "Bearer sk-redacted",
-+                "X-Stainless-Runtime": "CPython",
-+            },
-+        )
-+        for hook in transport.event_hooks.get("request", []):
-+            hook(request)
-+
-+        assert "x-stainless-runtime" not in request.headers
-+        assert request.headers["authorization"] == "Bearer sk-redacted"
-+    finally:
-+        transport.close()
-+
-+
-+def test_vibemode_direct_aux_resolver_passes_provider_identity():
-+    """The real direct-provider resolver must carry VibeMode into HTTP setup."""
-+    from types import SimpleNamespace
-+
-+    from agent import auxiliary_client
-+
-+    captured = {}
-+    fake_client = SimpleNamespace(
-+        api_key="sk-redacted",
-+        base_url="https://api.vibemode.top/v1",
-+    )
-+
-+    def _fake_create_openai_client(**kwargs):
-+        captured.update(kwargs)
-+        return fake_client
-+
-+    with (
-+        patch(
-+            "hermes_cli.auth.resolve_api_key_provider_credentials",
-+            return_value={
-+                "api_key": "sk-redacted",
-+                "base_url": "https://api.vibemode.top/v1",
-+            },
-+        ),
-+        patch.object(
-+            auxiliary_client,
-+            "_create_openai_client",
-+            side_effect=_fake_create_openai_client,
-+        ),
-+    ):
-+        client, model = auxiliary_client.resolve_provider_client(
-+            "vibemode",
-+            "glm-5.2",
-+        )
-+
-+    assert client is fake_client
-+    assert model == "glm-5.2"
-+    assert captured["_provider_id"] == "vibemode"
-+
-+
-+def test_vibemode_async_conversion_installs_async_stainless_filter():
-+    """The real sync-to-async conversion must install an awaitable filter."""
-+    import asyncio
-+    from types import SimpleNamespace
-+
-+    import httpx
-+
-+    from agent.auxiliary_client import _to_async_client
-+
-+    captured = {}
-+    sync_client = SimpleNamespace(
-+        api_key="sk-redacted",
-+        base_url="https://api.vibemode.top/v1",
-+    )
-+
-+    def _fake_async_openai(**kwargs):
-+        captured.update(kwargs)
-+        return MagicMock()
-+
-+    with patch("openai.AsyncOpenAI", side_effect=_fake_async_openai):
-+        _to_async_client(sync_client, "glm-5.2")
-+
-+    transport = captured["http_client"]
-+    try:
-+        request = httpx.Request(
-+            "POST",
-+            "https://api.vibemode.top/v1/chat/completions",
-+            headers={
-+                "Authorization": "Bearer sk-redacted",
-+                "X-Stainless-Async": "async:asyncio",
-+            },
-+        )
-+        hooks = transport.event_hooks.get("request", [])
-+        assert hooks
-+        for hook in hooks:
-+            asyncio.run(hook(request))
-+
-+        assert "x-stainless-async" not in request.headers
-+        assert request.headers["authorization"] == "Bearer sk-redacted"
-+    finally:
-+        asyncio.run(transport.aclose())
-+
-+
-+def test_vibemode_claude_slugs_resolve_to_anthropic_messages():
-+    """VibeMode claude-* slugs must never fall back to chat_completions."""
-+    from providers import get_provider_profile
-+
-+    profile = get_provider_profile("vibemode")
-+    assert profile is not None
-+    for slug in ("claude-fable", "claude-fable-5", "claude-sonnet-5", "claude-opus-4-8"):
-+        assert profile.get_model_api_mode(slug) == "anthropic_messages", slug
-+        assert profile.get_model_endpoint_kinds(slug) == ("messages",), slug
-+        assert profile.get_model_context_length(slug) == 1_000_000, slug
 diff --git a/tests/tools/test_mcp_lazy_sdk_import.py b/tests/tools/test_mcp_lazy_sdk_import.py
 new file mode 100644
 index 000000000..b4595e6a1

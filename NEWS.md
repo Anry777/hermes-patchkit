@@ -1,5 +1,11 @@
 # News
 
+## 2026-09-07 — VibeMode retired from the active 0.21 overlay
+
+The active release set is `v2026.8.31` / Hermes `0.21.0`. VibeMode is no longer bundled at the operator's request. Its plugin/catalog and endpoint-specific auth rule are removed; generic provider extensions are retained and tested without the retired service. Older release artifacts remain reproducible. This change does not migrate live configs, delete credentials, or restart services.
+
+VibeMode удалён из активного overlay `v2026.8.31` по запросу оператора. Убраны plugin/catalog и специальное правило авторизации endpoint; общие provider extensions сохранены и проверяются независимо от закрытого сервиса. Исторические release artifacts, live configs и credentials не изменены.
+
 ## 2026-08-07 — Hermes 0.20 re-anchor
 
 PatchKit is refreshed against official Hermes Agent `v2026.8.3` / `0.20.0`. The new release manifest is `manifests/upstream-v2026.8.3.yaml`; release patch files live under `patches/v2026.8.3/`.

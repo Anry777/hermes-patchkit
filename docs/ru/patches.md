@@ -4,7 +4,7 @@
 
 Совместимость не статична. Перед применением запускай `scripts/update.py` или `scripts/tui.py` against нужного Hermes checkout.
 
-Текущий релизный якорь: `manifests/upstream-v2026.8.3.yaml`. Release-specific patch files лежат в `patches/v2026.8.3/` и проверяются против official tag `v2026.8.3` / Hermes Agent `0.20.0` из `NousResearch/hermes-agent`, а не против post-release `main`.
+Текущий релизный якорь: `manifests/upstream-v2026.8.31.yaml`, Hermes Agent `0.21.0`. Активные payloads лежат в `patches/v2026.8.31/`. Таблица ниже использует исторические feature IDs; текущий manifest объединяет сохранившиеся personal-функции в `personal-overlay-v2026.8.31`. VibeMode снят с поддержки, а не поглощён upstream. Старые release manifests сохранены для воспроизводимости.
 
 ## Доступные patch units
 
@@ -19,10 +19,10 @@
 | `079-telegram-userbot-platform-plugin` | exported | Добавляет отдельный experimental plugin `telegram_userbot` на базе Telethon/MTProto. | User-account path с profile-local locked sessions, deny-by-default allowlists, без bot-style pairing/onboarding и известных Hermes slash-command/internal-error/approval UI, с fail-closed approvals и опциональным длино-зависимым human pacing с исключениями по sender ID; см. [telegram-userbot.md](telegram-userbot.md). |
 | `080-api-server-provider-proxy` | exported | Добавляет opt-in raw provider proxy modes в OpenAI-compatible API Server. | Включает catalog-routed Chat Completions provider proxy, обязательные Codex headers для Cloudflare и Responses-native `codex_responses_proxy` без создания `AIAgent`. |
 | `090-lsp-configured-websocket-transport` | exported | Добавляет config-driven custom LSP servers и WebSocket transport для Hermes LSP. | Позволяет подключать внешние language servers вроде BSL LS без hardcoded profile paths/endpoints. |
-| `096-provider-plugin-model-switch` | exported | Делает model-provider plugins видимыми для `/model`, `/mode`, runtime provider resolution и context-window metadata. | Plugin-backed providers вроде `vibemode` больше не требуют duplicate `config.yaml providers:` entries. |
+| `096-provider-plugin-model-switch` | exported | Делает model-provider plugins видимыми для `/model`, `/mode`, runtime provider resolution и context-window metadata. | Plugin-backed providers не требуют duplicate `config.yaml providers:` entries. |
 | `097-gateway-explicit-media-delivery-safety` | exported | Делает gateway local-file delivery explicit по умолчанию. | `MEDIA:/path` и structured artifacts отправляются как native attachments; bare absolute paths остаются текстом, если не включить `gateway.auto_upload_local_paths: true`. |
 | `099-gateway-auto-reset-context-continuity` | exported | Сохраняет gateway chat context после idle/daily auto-reset. | Новые auto-reset sessions линкуются к expired parent и rehydrate'ят reset-parent transcripts; manual `/new` и `/reset` остаются fresh. |
-| `100-vibemode-provider-plugin` | exported | Добавляет VibeMode provider plugin, User-Agent propagation, Bearer auth для Messages, per-model endpoint metadata и provider-scoped SDK header filtering. | Отправляет `User-Agent: HermesAgent/1.0` через OpenAI-compatible и Anthropic Messages transports, удаляет только `X-Stainless-*` identity metadata из VibeMode OpenAI-wire requests на финальной HTTPX-границе, не использует x-api-key auth для VibeMode Messages и не exhaust'ит credentials на Cloudflare/WAF blocks; список моделей остаётся live-discovered через `/v1/models`. |
+| `100-vibemode-provider-plugin` | retired 2026-09-07 | Удалён из активного overlay `v2026.8.31` по запросу оператора. | Общие provider hooks сохранены; исторические artifacts и сохранённые credentials не удаляются. |
 | `040-telegram-free-response-target-gating` | retired in `v2026.7.1` | Upstream v0.19 несёт нужное Telegram gating behavior для release line. | Отдельный v0.19 patch file не поставляется. |
 | `050-homeassistant-tool-config-url` | retired in `v2026.7.1` | Upstream/config-sourced behavior больше не требует старый PatchKit Home Assistant tool URL overlay. | v0.19 profiles его не выбирают. |
 | `091-email-smtp-ssl` | retired in `v2026.7.1` | Upstream v0.19 email plugin использует SMTP_SSL для port 465 и STARTTLS иначе. | Отдельный v0.19 patch file не поставляется. |
@@ -61,8 +61,8 @@ Upstream Hermes сегодня не даёт такого разделения p
 ```bash
 python3 scripts/apply.py \
   --repo ~/.hermes/hermes-agent \
-  --manifest manifests/upstream-v2026.8.3.yaml \
-  --profile profiles/v2026.8.3-personal.yaml \
+  --manifest manifests/upstream-v2026.8.31.yaml \
+  --profile profiles/v2026.8.31-personal.yaml \
   --yes
 ```
 
