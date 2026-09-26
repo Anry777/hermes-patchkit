@@ -7,7 +7,7 @@ The format follows Keep a Changelog.
 ## [Unreleased]
 
 ### Added
-- Added the release-pinned `v2026.9.24` manifest, four named profiles, and six independently exported patch units while retaining the historical `v2026.8.31` line.
+- Added the release-pinned `v2026.9.24` manifest, five named profiles (including an explicit full-runtime profile), and six independently exported patch units while retaining the historical `v2026.8.31` line.
 
 ### Changed
 - Re-anchored the active PatchKit line on official Hermes Agent `v2026.9.24` / `0.21.5`, preserving the new provider-client and split-gateway architecture and narrowing hunks already covered upstream.

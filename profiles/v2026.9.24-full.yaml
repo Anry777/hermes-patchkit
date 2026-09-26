@@ -1,0 +1,11 @@
+{
+  "name": "v2026.9.24-full",
+  "patches": [
+    "personal-overlay-v2026.9.24",
+    "relay-optional-noop-v2026.9.24",
+    "telegram-userbot-platform-plugin",
+    "telegram-userbot-native-forward-monitor",
+    "telegram-source-discovery",
+    "telegram-source-collector"
+  ]
+}
