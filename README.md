@@ -7,7 +7,7 @@ You patched Hermes. Upstream moved. Now what?
 Hermes PatchKit checks your local Hermes fixes against a fresh upstream checkout before it touches your live install.
 It tells you which patches still apply, which ones look already upstreamed, and which ones need refresh.
 
-Current release: Hermes Agent `v2026.8.31` / `0.21.0`, using `manifests/upstream-v2026.8.31.yaml` and `profiles/v2026.8.31-personal.yaml` (or `v2026.8.31-with-telegram-userbot.yaml`). VibeMode was removed from this active overlay at the operator's request on 2026-09-07 because the provider is no longer used. Generic provider extensions, provider proxy / Codex Responses proxy, shared auth, gateway fixes, LSP and messaging plugins remain. Older release artifacts are historical and still contain their original provider set; use the current manifest for new builds. See [NEWS.md](NEWS.md).
+Current release: Hermes Agent `v2026.9.24` / `0.21.5`, using `manifests/upstream-v2026.9.24.yaml` and `profiles/v2026.9.24-personal.yaml` (or `v2026.9.24-with-telegram-userbot.yaml`). VibeMode was removed from this active overlay at the operator's request on 2026-09-07 because the provider is no longer used. Generic provider extensions, provider proxy / Codex Responses proxy, shared auth, gateway fixes, LSP and messaging plugins remain. Older release artifacts are historical and still contain their original provider set; use the current manifest for new builds. See [NEWS.md](NEWS.md).
 
 ## Featured patch: Provider Proxy Gateway
 
@@ -22,8 +22,8 @@ If you want a local Hermes-hosted endpoint that can front multiple provider mode
 ```bash
 python3 scripts/apply.py \
   --repo ~/.hermes/hermes-agent \
-  --manifest manifests/upstream-v2026.8.31.yaml \
-  --profile profiles/v2026.8.31-personal.yaml \
+  --manifest manifests/upstream-v2026.9.24.yaml \
+  --profile profiles/v2026.9.24-personal.yaml \
   --yes
 ```
 
@@ -32,8 +32,8 @@ python3 scripts/apply.py \
 ```bash
 python3 scripts/tui.py \
   --repo ~/.hermes/hermes-agent \
-  --manifest manifests/upstream-v2026.8.31.yaml \
-  --profile profiles/v2026.8.31-upstream-fixes.yaml
+  --manifest manifests/upstream-v2026.9.24.yaml \
+  --profile profiles/v2026.9.24-upstream-fixes.yaml
 ```
 
 Headless mode for CI/scripts:
@@ -41,8 +41,8 @@ Headless mode for CI/scripts:
 ```bash
 python3 scripts/update.py \
   --repo ~/.hermes/hermes-agent \
-  --manifest manifests/upstream-v2026.8.31.yaml \
-  --profile profiles/v2026.8.31-upstream-fixes.yaml
+  --manifest manifests/upstream-v2026.9.24.yaml \
+  --profile profiles/v2026.9.24-upstream-fixes.yaml
 ```
 
 The default update check is safe: it fetches upstream metadata, clones the upstream candidate into `/tmp`, checks the selected patch set there, and writes a report under `reports/`. It does not apply patches or merge upstream into your live checkout.
@@ -114,8 +114,8 @@ python3 scripts/verify.py --self-check
 
 python3 scripts/tui.py \
   --repo ~/.hermes/hermes-agent \
-  --manifest manifests/upstream-v2026.8.31.yaml \
-  --profile profiles/v2026.8.31-upstream-fixes.yaml
+  --manifest manifests/upstream-v2026.9.24.yaml \
+  --profile profiles/v2026.9.24-upstream-fixes.yaml
 ```
 
 If you prefer non-interactive output:
@@ -123,8 +123,8 @@ If you prefer non-interactive output:
 ```bash
 python3 scripts/update.py \
   --repo ~/.hermes/hermes-agent \
-  --manifest manifests/upstream-v2026.8.31.yaml \
-  --profile profiles/v2026.8.31-upstream-fixes.yaml
+  --manifest manifests/upstream-v2026.9.24.yaml \
+  --profile profiles/v2026.9.24-upstream-fixes.yaml
 ```
 
 For a single patch:
@@ -132,8 +132,8 @@ For a single patch:
 ```bash
 python3 scripts/update.py \
   --repo ~/.hermes/hermes-agent \
-  --manifest manifests/upstream-v2026.8.31.yaml \
-  --patch personal-overlay-v2026.8.31
+  --manifest manifests/upstream-v2026.9.24.yaml \
+  --patch personal-overlay-v2026.9.24
 ```
 
 ## Patch status meanings

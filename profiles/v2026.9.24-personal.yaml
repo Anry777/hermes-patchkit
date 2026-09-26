@@ -1,0 +1,6 @@
+{
+  "name": "v2026.9.24-personal",
+  "patches": [
+    "personal-overlay-v2026.9.24"
+  ]
+}

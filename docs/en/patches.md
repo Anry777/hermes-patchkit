@@ -4,7 +4,7 @@ This file is the public catalog for supported PatchKit patch units and workflow 
 
 Compatibility is not a static promise. Run `scripts/update.py` or `scripts/tui.py` against your Hermes checkout before applying anything.
 
-Current release anchor: `manifests/upstream-v2026.8.31.yaml`, Hermes Agent `0.21.0`. Active payloads live in `patches/v2026.8.31/`. The table below uses historical feature IDs; the current manifest groups the surviving personal features into `personal-overlay-v2026.8.31`. VibeMode is retired, not absorbed upstream. Older release manifests retain their original contents for reproducibility.
+Current release anchor: `manifests/upstream-v2026.9.24.yaml`, Hermes Agent `0.21.5`. Active payloads live in `patches/v2026.9.24/`. The table below uses historical feature IDs; the current manifest groups the surviving personal features into `personal-overlay-v2026.9.24`. VibeMode is retired, not absorbed upstream. Older release manifests retain their original contents for reproducibility.
 
 ## Available patch units
 
@@ -22,7 +22,7 @@ Current release anchor: `manifests/upstream-v2026.8.31.yaml`, Hermes Agent `0.21
 | `096-provider-plugin-model-switch` | exported | Makes model-provider plugins visible to `/model`, `/mode`, runtime provider resolution, and context-window metadata. | Plugin-backed providers do not need duplicate `config.yaml providers:` entries. |
 | `097-gateway-explicit-media-delivery-safety` | exported | Makes gateway local-file delivery explicit by default. | `MEDIA:/path` and structured artifacts deliver as native attachments; bare absolute paths stay text unless `gateway.auto_upload_local_paths: true`. |
 | `099-gateway-auto-reset-context-continuity` | exported | Keeps gateway chat context across idle/daily auto-reset. | New auto-reset sessions link to the expired parent and rehydrate reset-parent transcripts; manual `/new` and `/reset` stay fresh. |
-| `100-vibemode-provider-plugin` | retired 2026-09-07 | Removed from the active `v2026.8.31` overlay at the operator's request. | Generic provider hooks remain; historical artifacts and stored credentials are not deleted. |
+| `100-vibemode-provider-plugin` | retired 2026-09-07 | Removed from the active `v2026.9.24` overlay at the operator's request. | Generic provider hooks remain; historical artifacts and stored credentials are not deleted. |
 | `040-telegram-free-response-target-gating` | retired in `v2026.7.1` | Upstream v0.19 carries the Telegram gating behavior needed for the release line. | No standalone v0.19 patch file is shipped. |
 | `050-homeassistant-tool-config-url` | retired in `v2026.7.1` | Upstream/config-sourced behavior no longer needs PatchKit's old Home Assistant tool URL overlay. | The v0.19 profiles do not select it. |
 | `091-email-smtp-ssl` | retired in `v2026.7.1` | Upstream v0.19 email plugin uses SMTP_SSL for port 465 and STARTTLS otherwise. | No standalone v0.19 patch file is shipped. |
@@ -61,8 +61,8 @@ Use the dedicated profile when you want to install just this provider gateway pa
 ```bash
 python3 scripts/apply.py \
   --repo ~/.hermes/hermes-agent \
-  --manifest manifests/upstream-v2026.8.31.yaml \
-  --profile profiles/v2026.8.31-personal.yaml \
+  --manifest manifests/upstream-v2026.9.24.yaml \
+  --profile profiles/v2026.9.24-personal.yaml \
   --yes
 ```
 

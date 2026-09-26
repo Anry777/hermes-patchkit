@@ -4,7 +4,7 @@
 
 ## Files / integration
 
-- Canonical patch: `patches/v2026.8.31/084-telegram-source-collector.patch`.
+- Canonical patch: `patches/v2026.9.24/084-telegram-source-collector.patch`.
 - Optional/default-false manifest entry `telegram-source-collector`, depends on 083.
 - `plugins/platforms/telegram_userbot/source_collector.py`, existing adapter lifecycle seams, and `tests/plugins/test_telegram_source_collector.py` only.
 - No core hooks/model tools, second Telethon client, session copying, login or lock bypass.

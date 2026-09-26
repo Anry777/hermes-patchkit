@@ -1,0 +1,8 @@
+{
+  "name": "v2026.9.24-with-telegram-userbot",
+  "patches": [
+    "personal-overlay-v2026.9.24",
+    "telegram-userbot-platform-plugin",
+    "telegram-userbot-native-forward-monitor"
+  ]
+}

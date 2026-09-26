@@ -6,6 +6,14 @@ The format follows Keep a Changelog.
 
 ## [Unreleased]
 
+### Added
+- Added the release-pinned `v2026.9.24` manifest, four named profiles, and six independently exported patch units while retaining the historical `v2026.8.31` line.
+
+### Changed
+- Re-anchored the active PatchKit line on official Hermes Agent `v2026.9.24` / `0.21.5`, preserving the new provider-client and split-gateway architecture and narrowing hunks already covered upstream.
+- Made the PatchKit self-check discover and validate every manifest and profile instead of silently skipping release lines absent from a hard-coded catalog.
+- Kept the source collector optional/default-false; applying its full dependency chain does not enable runtime collection without explicit profile-local configuration.
+
 ### Removed
 - Removed the retired VibeMode plugin, model catalog, endpoint-specific Bearer rule and dedicated tests from the active `v2026.8.31` personal overlay at the operator's request. Generic provider hooks remain, with provider-independent regression coverage. Historical release artifacts, live configs and credential stores are unchanged.
 

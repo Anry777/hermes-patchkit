@@ -1,0 +1,211 @@
+{
+  "version": 1,
+  "upstream": {
+    "repo": "NousResearch/hermes-agent",
+    "ref": "v2026.9.24",
+    "commit": "f97608f178d1ffeca59860195ab7da295f7c8e5f"
+  },
+  "notes_en": "PatchKit personal and optional Telegram overlays re-anchored on official Hermes v2026.9.24. The refresh preserves the new upstream client/gateway architecture, narrows absorbed hunks, and keeps the six remaining local patch units independently auditable.",
+  "notes_ru": "Personal overlay и опциональные Telegram-расширения PatchKit переякорены на официальный Hermes v2026.9.24. Обновление сохраняет новую upstream-архитектуру клиентов и gateway, сужает поглощённые hunks и оставляет шесть локальных patch units независимо проверяемыми.",
+  "patches": [
+    {
+      "id": "personal-overlay-v2026.9.24",
+      "file": "patches/v2026.9.24/010-personal-overlay.patch",
+      "title_en": "Personal Hermes overlay for v2026.9.24",
+      "title_ru": "Personal Hermes overlay для v2026.9.24",
+      "description_en": "Carries still-needed local semantics on top of upstream v2026.9.24: root-global auth store, credential-pool safety, Telegram overflow first-chunk flood-control duplicate guard, MAX/MAX-userbot plugins with scoped TLS CA-bundle support, API server provider proxy/Codex Responses proxy with required Codex headers, configured LSP WebSocket transport, generic provider routing metadata, explicit gateway local-file delivery safety, idle/daily reset context continuity, and lazy MCP SDK recovery. VibeMode is retired at the operator's request; generic provider extension support remains.",
+      "description_ru": "Переносит нужные local semantics поверх upstream v2026.9.24: root-global auth store, credential-pool safety, guard от Telegram overflow duplicate при first-chunk flood-control, MAX/MAX-userbot plugins со scoped TLS CA bundle, API server provider proxy/Codex Responses proxy с обязательными Codex headers, configured LSP WebSocket transport, общие provider routing metadata, explicit gateway local-file delivery safety, continuity контекста через idle/daily reset и recovery lazy MCP SDK. VibeMode снят по запросу оператора; общая поддержка provider extensions сохранена.",
+      "category": "personal",
+      "track": "local-overlay",
+      "optional": true,
+      "default": true,
+      "depends_on": [],
+      "conflicts_with": [],
+      "status": "exported",
+      "base_upstream": "f97608f178d1ffeca59860195ab7da295f7c8e5f",
+      "refreshed_for": "v2026.9.24",
+      "absorbs": [
+        "auth-profile-root-fallback",
+        "credential-pool-recovery",
+        "telegram-rich-flood-fallback",
+        "max-platform-plugin",
+        "max-userbot-platform-plugin",
+        "api-server-provider-proxy",
+        "lsp-configured-websocket-transport",
+        "provider-plugin-model-switch",
+        "gateway-explicit-media-delivery-safety",
+        "gateway-auto-reset-context-continuity",
+        "mcp-lazy-sdk-recovery"
+      ],
+      "verification": {
+        "focused_tests": [
+          "tests/patchkit/test_auth_shared_root.py",
+          "tests/patchkit/test_credential_pool_recovery.py",
+          "tests/patchkit/test_provider_extension_contracts.py",
+          "tests/gateway/test_api_server_provider_proxy.py",
+          "tests/gateway/test_auto_upload_local_paths.py",
+          "tests/gateway/test_run_progress_topics.py",
+          "tests/gateway/test_session_reset_notify.py",
+          "tests/hermes_cli/test_model_switch_custom_providers.py",
+          "tests/agent/lsp/test_configured_servers.py",
+          "tests/agent/lsp/test_websocket_transport.py",
+          "tests/plugins/test_max_platform_plugin.py",
+          "tests/plugins/test_max_userbot_platform_plugin.py",
+          "tests/tools/test_mcp_lazy_sdk_import.py"
+        ]
+      },
+      "impact": [
+        "Auth remains root-global by design; profile-local auth.json is not authoritative on this host.",
+        "codex-responses-proxy/provider-proxy remains available for OpenAI-compatible and Responses-native clients.",
+        "Generic provider model metadata, Messages headers and opt-in HTTP request header filters remain available without bundling the retired provider.",
+        "MAX overlays remain in the personal overlay; Telegram userbot remains separately optional."
+      ],
+      "base": "v2026.9.24",
+      "sha256": "2f58f3d6eb01b8959f39b129ce4b5473451e2383d5200f95a1e772caf2043a88",
+      "last_verified": "2026-09-26"
+    },
+    {
+      "id": "relay-optional-noop-v2026.9.24",
+      "file": "patches/v2026.9.24/081-relay-optional-noop.patch",
+      "title_en": "Quiet no-op fallback when NeMo Relay is unavailable (v2026.9.24)",
+      "title_ru": "Тихий no-op fallback при отсутствии NeMo Relay (v2026.9.24)",
+      "description_en": "Keeps optional NeMo Relay integration fail-open: a missing nemo-relay binding selects NoopRelayRuntime without a traceback, while missing transitive dependencies remain visible as warnings.",
+      "description_ru": "Сохраняет fail-open для optional NeMo Relay: отсутствие binding nemo-relay выбирает NoopRelayRuntime без traceback, а missing transitive dependencies остаются видимыми как warnings.",
+      "category": "observability",
+      "track": "local-overlay",
+      "optional": true,
+      "default": true,
+      "depends_on": [
+        "personal-overlay-v2026.9.24"
+      ],
+      "conflicts_with": [],
+      "status": "exported",
+      "base_upstream": "f97608f178d1ffeca59860195ab7da295f7c8e5f",
+      "refreshed_for": "v2026.9.24",
+      "verification": {
+        "focused_tests": [
+          "tests/hermes_cli/test_relay_shared_metrics_runtime.py::test_core_runtime_is_quietly_fail_open_without_a_published_binding",
+          "tests/hermes_cli/test_relay_shared_metrics_runtime.py::test_core_runtime_warns_when_relay_has_a_missing_transitive_dependency"
+        ]
+      },
+      "base": "v2026.9.24",
+      "sha256": "c3402d93b8db233377f04847b7da730d15e513737624d75d2ff16bc27947203e",
+      "last_verified": "2026-09-26"
+    },
+    {
+      "id": "telegram-userbot-platform-plugin",
+      "file": "patches/v2026.9.24/079-telegram-userbot-platform-plugin.patch",
+      "title_en": "Telegram MTProto userbot platform plugin",
+      "title_ru": "Telegram MTProto userbot platform plugin",
+      "description_en": "Adds an experimental, opt-in telegram_userbot platform plugin backed by Telethon with profile-local locked sessions, deny-by-default sender/chat allowlists before gateway dispatch, fail-closed approvals, text/reply/edit/typing/media support, and no changes to the official Bot API adapter.",
+      "description_ru": "Добавляет experimental opt-in platform plugin telegram_userbot на базе Telethon с profile-local locked sessions, deny-by-default allowlist до gateway dispatch, fail-closed approvals, text/reply/edit/typing/media и без изменений official Bot API adapter.",
+      "category": "messaging",
+      "track": "local-overlay",
+      "optional": true,
+      "default": false,
+      "depends_on": [],
+      "conflicts_with": [],
+      "status": "exported",
+      "base_upstream": "f97608f178d1ffeca59860195ab7da295f7c8e5f",
+      "refreshed_for": "v2026.9.24",
+      "verification": {
+        "focused_tests": [
+          "tests/plugins/test_telegram_userbot_platform_plugin.py",
+          "tests/providers/test_plugin_discovery.py",
+          "tests/gateway/test_platform_registry.py",
+          "tests/gateway/test_status_command.py"
+        ]
+      },
+      "base": "v2026.9.24",
+      "sha256": "3a23d63ab6c40f4b3e10f88a23c36b1dc57d8fff39b4097092393ab45a6c6086",
+      "last_verified": "2026-09-26"
+    },
+    {
+      "id": "telegram-userbot-native-forward-monitor",
+      "file": "patches/v2026.9.24/082-telegram-userbot-native-forward-monitor.patch",
+      "title_en": "In-process Telegram native-forward monitor",
+      "title_ru": "Встроенный monitor нативной пересылки Telegram",
+      "description_en": "Adds profile-configured background native-forward monitors to the connected Telegram userbot. Monitors use the existing client and profile-local atomic cursors, seed without history replay, preserve albums, verify destination forward metadata, and stop with the adapter.",
+      "description_ru": "Добавляет profile-configured фоновые native-forward monitor-ы в подключённый Telegram userbot. Monitor использует существующий client и profile-local atomic cursor, стартует без replay истории, сохраняет альбомы, проверяет metadata пересылки в получателе и останавливается вместе с adapter.",
+      "category": "messaging",
+      "track": "local-overlay",
+      "optional": true,
+      "default": false,
+      "depends_on": [
+        "telegram-userbot-platform-plugin"
+      ],
+      "conflicts_with": [],
+      "status": "exported",
+      "base_upstream": "f97608f178d1ffeca59860195ab7da295f7c8e5f",
+      "refreshed_for": "v2026.9.24",
+      "verification": {
+        "focused_tests": [
+          "tests/plugins/test_telegram_userbot_platform_plugin.py"
+        ]
+      },
+      "base": "v2026.9.24",
+      "sha256": "18cbe84f5c8cac127dfb6c62b52bcd5d56f2ccd5fc5b014216cfa5ff548c16e0",
+      "last_verified": "2026-09-26"
+    },
+    {
+      "id": "telegram-source-discovery",
+      "file": "patches/v2026.9.24/083-telegram-source-discovery.patch",
+      "title_en": "Dormant owner-client Telegram source metadata discovery",
+      "title_ru": "Выключенный по умолчанию discovery metadata через живой Telegram-клиент",
+      "category": "messaging",
+      "track": "local-overlay",
+      "optional": true,
+      "default": false,
+      "depends_on": [
+        "telegram-userbot-platform-plugin",
+        "telegram-userbot-native-forward-monitor"
+      ],
+      "conflicts_with": [],
+      "status": "exported",
+      "base_upstream": "f97608f178d1ffeca59860195ab7da295f7c8e5f",
+      "refreshed_for": "v2026.9.24",
+      "verification": {
+        "focused_tests": [
+          "tests/plugins/test_telegram_source_discovery.py",
+          "tests/plugins/test_telegram_userbot_platform_plugin.py",
+          "tests/gateway/test_control_socket.py"
+        ]
+      },
+      "impact": [
+        "Only explicit boolean source_discovery_enabled and telegram-userbot-ilnur profile can bind. No automatic discovery, registry writes or source enabling. No credentials provisioned.",
+        "Reuses filesystem-authenticated GatewayControlServer in isolated profile-local namespace; no core changes."
+      ],
+      "base": "v2026.9.24",
+      "sha256": "991b61ce3b68fc1b4008afa91f53658ea3c2b5b7bcad1bc474b02e6b703d812b",
+      "last_verified": "2026-09-26"
+    },
+    {
+      "id": "telegram-source-collector",
+      "file": "patches/v2026.9.24/084-telegram-source-collector.patch",
+      "title_en": "Dormant Ilnur raw outbox collector",
+      "title_ru": "Выключенный raw outbox collector Ильнура",
+      "category": "messaging",
+      "track": "local-overlay",
+      "optional": true,
+      "default": false,
+      "depends_on": [
+        "telegram-source-discovery"
+      ],
+      "conflicts_with": [],
+      "status": "exported",
+      "base_upstream": "f97608f178d1ffeca59860195ab7da295f7c8e5f",
+      "refreshed_for": "v2026.9.24",
+      "verification": {
+        "focused_tests": [
+          "tests/plugins/test_telegram_source_collector.py",
+          "tests/plugins/test_telegram_source_discovery.py",
+          "tests/plugins/test_telegram_userbot_platform_plugin.py",
+          "tests/gateway/test_control_socket.py"
+        ]
+      },
+      "base": "v2026.9.24",
+      "sha256": "e35c40fc35d875e96d5b23b1fcdf8edadd62c5a8242e73f3b40042905e692744",
+      "last_verified": "2026-09-26"
+    }
+  ]
+}

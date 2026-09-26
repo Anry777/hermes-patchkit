@@ -1,5 +1,11 @@
 # News
 
+## 2026-09-26 — Hermes v2026.9.24 re-anchor
+
+PatchKit is refreshed against official Hermes Agent `v2026.9.24` / `0.21.5`. The six active local units remain separate: the narrowed personal overlay, optional Relay no-op, Telegram userbot, native-forward monitor, source discovery, and dormant source collector. No whole patch unit was retired; hunks already covered by upstream were dropped or adapted to the new client and split-gateway architecture. The `v2026.8.31` line remains available as a historical rollback artifact.
+
+PatchKit переякорен на официальный Hermes Agent `v2026.9.24` / `0.21.5`. Шесть активных local units сохранены раздельно: суженный personal overlay, optional Relay no-op, Telegram userbot, native-forward monitor, source discovery и выключенный по умолчанию source collector. Целиком не удалён ни один patch unit; поглощённые upstream hunks удалены либо адаптированы к новой архитектуре клиентов и split gateway. Линия `v2026.8.31` сохранена как исторический rollback artifact.
+
 ## 2026-09-07 — VibeMode retired from the active 0.21 overlay
 
 The active release set is `v2026.8.31` / Hermes `0.21.0`. VibeMode is no longer bundled at the operator's request. Its plugin/catalog and endpoint-specific auth rule are removed; generic provider extensions are retained and tested without the retired service. Older release artifacts remain reproducible. This change does not migrate live configs, delete credentials, or restart services.

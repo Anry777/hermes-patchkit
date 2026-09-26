@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 import py_compile
+import re
 
 from _common import PatchKitError, load_manifest, load_profile
 
@@ -12,48 +13,7 @@ def verify_self(repo_root: Path) -> None:
     required = [
         repo_root / 'README.md',
         repo_root / 'README.ru.md',
-        repo_root / 'manifests/upstream-v2026.4.23.yaml',
-        repo_root / 'manifests/upstream-v2026.4.30.yaml',
-        repo_root / 'manifests/upstream-v2026.5.16.yaml',
-        repo_root / 'manifests/upstream-v2026.5.29.yaml',
-        repo_root / 'manifests/upstream-v2026.6.5.yaml',
-        repo_root / 'manifests/upstream-v2026.6.19.yaml',
-        repo_root / 'manifests/upstream-v2026.7.1.yaml',
-        repo_root / 'manifests/upstream-v2026.7.7.2.yaml',
-        repo_root / 'manifests/upstream-v2026.7.20.yaml',
-        repo_root / 'manifests/upstream-v2026.8.3.yaml',
-        repo_root / 'manifests/upstream-v2026.8.27.yaml',
         repo_root / 'profiles/minimal.yaml',
-        repo_root / 'profiles/v2026.4.30-upstream-fixes.yaml',
-        repo_root / 'profiles/v2026.4.30-personal.yaml',
-        repo_root / 'profiles/v2026.4.30-provider-proxy.yaml',
-        repo_root / 'profiles/v2026.4.30-grok2api-sidecar.yaml',
-        repo_root / 'profiles/v2026.5.16-upstream-fixes.yaml',
-        repo_root / 'profiles/v2026.5.16-personal.yaml',
-        repo_root / 'profiles/v2026.5.16-provider-proxy.yaml',
-        repo_root / 'profiles/v2026.5.29-upstream-fixes.yaml',
-        repo_root / 'profiles/v2026.5.29-personal.yaml',
-        repo_root / 'profiles/v2026.5.29-provider-proxy.yaml',
-        repo_root / 'profiles/v2026.6.5-upstream-fixes.yaml',
-        repo_root / 'profiles/v2026.6.5-personal.yaml',
-        repo_root / 'profiles/v2026.6.5-provider-proxy.yaml',
-        repo_root / 'profiles/v2026.6.19-upstream-fixes.yaml',
-        repo_root / 'profiles/v2026.6.19-personal.yaml',
-        repo_root / 'profiles/v2026.6.19-provider-proxy.yaml',
-        repo_root / 'profiles/v2026.7.1-upstream-fixes.yaml',
-        repo_root / 'profiles/v2026.7.1-personal.yaml',
-        repo_root / 'profiles/v2026.7.1-provider-proxy.yaml',
-        repo_root / 'profiles/v2026.7.7.2-upstream-fixes.yaml',
-        repo_root / 'profiles/v2026.7.7.2-personal.yaml',
-        repo_root / 'profiles/v2026.7.20-upstream-fixes.yaml',
-        repo_root / 'profiles/v2026.7.20-personal.yaml',
-        repo_root / 'profiles/v2026.7.20-with-telegram-userbot.yaml',
-        repo_root / 'profiles/v2026.8.3-upstream-fixes.yaml',
-        repo_root / 'profiles/v2026.8.3-personal.yaml',
-        repo_root / 'profiles/v2026.8.3-with-telegram-userbot.yaml',
-        repo_root / 'profiles/v2026.8.27-upstream-fixes.yaml',
-        repo_root / 'profiles/v2026.8.27-personal.yaml',
-        repo_root / 'profiles/v2026.8.27-with-telegram-userbot.yaml',
         repo_root / 'scripts/apply.py',
         repo_root / 'scripts/migrate_profile_config.py',
         repo_root / 'scripts/install_operator_policy.py',
@@ -67,50 +27,34 @@ def verify_self(repo_root: Path) -> None:
     if missing:
         raise PatchKitError(f'Missing required files: {", ".join(missing)}')
 
-    load_manifest(repo_root / 'manifests/upstream-v2026.4.23.yaml')
-    load_manifest(repo_root / 'manifests/upstream-v2026.4.30.yaml')
-    load_manifest(repo_root / 'manifests/upstream-v2026.5.16.yaml')
-    load_manifest(repo_root / 'manifests/upstream-v2026.5.29.yaml')
-    load_manifest(repo_root / 'manifests/upstream-v2026.6.5.yaml')
-    load_manifest(repo_root / 'manifests/upstream-v2026.6.19.yaml')
-    load_manifest(repo_root / 'manifests/upstream-v2026.7.1.yaml')
-    load_manifest(repo_root / 'manifests/upstream-v2026.7.7.2.yaml')
-    load_manifest(repo_root / 'manifests/upstream-v2026.7.20.yaml')
-    load_manifest(repo_root / 'manifests/upstream-v2026.8.3.yaml')
-    load_manifest(repo_root / 'manifests/upstream-v2026.8.27.yaml')
-    load_profile(repo_root / 'profiles/minimal.yaml')
-    load_profile(repo_root / 'profiles/personal.yaml')
-    load_profile(repo_root / 'profiles/full.yaml')
-    load_profile(repo_root / 'profiles/v2026.4.30-upstream-fixes.yaml')
-    load_profile(repo_root / 'profiles/v2026.4.30-personal.yaml')
-    load_profile(repo_root / 'profiles/v2026.4.30-provider-proxy.yaml')
-    load_profile(repo_root / 'profiles/v2026.4.30-grok2api-sidecar.yaml')
-    load_profile(repo_root / 'profiles/v2026.5.16-upstream-fixes.yaml')
-    load_profile(repo_root / 'profiles/v2026.5.16-personal.yaml')
-    load_profile(repo_root / 'profiles/v2026.5.16-provider-proxy.yaml')
-    load_profile(repo_root / 'profiles/v2026.5.29-upstream-fixes.yaml')
-    load_profile(repo_root / 'profiles/v2026.5.29-personal.yaml')
-    load_profile(repo_root / 'profiles/v2026.5.29-provider-proxy.yaml')
-    load_profile(repo_root / 'profiles/v2026.6.5-upstream-fixes.yaml')
-    load_profile(repo_root / 'profiles/v2026.6.5-personal.yaml')
-    load_profile(repo_root / 'profiles/v2026.6.5-provider-proxy.yaml')
-    load_profile(repo_root / 'profiles/v2026.6.19-upstream-fixes.yaml')
-    load_profile(repo_root / 'profiles/v2026.6.19-personal.yaml')
-    load_profile(repo_root / 'profiles/v2026.6.19-provider-proxy.yaml')
-    load_profile(repo_root / 'profiles/v2026.7.1-upstream-fixes.yaml')
-    load_profile(repo_root / 'profiles/v2026.7.1-personal.yaml')
-    load_profile(repo_root / 'profiles/v2026.7.1-provider-proxy.yaml')
-    load_profile(repo_root / 'profiles/v2026.7.7.2-upstream-fixes.yaml')
-    load_profile(repo_root / 'profiles/v2026.7.7.2-personal.yaml')
-    load_profile(repo_root / 'profiles/v2026.7.20-upstream-fixes.yaml')
-    load_profile(repo_root / 'profiles/v2026.7.20-personal.yaml')
-    load_profile(repo_root / 'profiles/v2026.7.20-with-telegram-userbot.yaml')
-    load_profile(repo_root / 'profiles/v2026.8.3-upstream-fixes.yaml')
-    load_profile(repo_root / 'profiles/v2026.8.3-personal.yaml')
-    load_profile(repo_root / 'profiles/v2026.8.3-with-telegram-userbot.yaml')
-    load_profile(repo_root / 'profiles/v2026.8.27-upstream-fixes.yaml')
-    load_profile(repo_root / 'profiles/v2026.8.27-personal.yaml')
-    load_profile(repo_root / 'profiles/v2026.8.27-with-telegram-userbot.yaml')
+    manifests = sorted((repo_root / 'manifests').glob('*.yaml'))
+    profiles = sorted((repo_root / 'profiles').glob('*.yaml'))
+    if not manifests:
+        raise PatchKitError('No manifests found')
+    if not profiles:
+        raise PatchKitError('No profiles found')
+    manifest_contexts = {manifest: load_manifest(manifest) for manifest in manifests}
+    for profile in profiles:
+        selected = load_profile(profile)
+        match = re.match(r'^(v\d{4}\.\d+\.\d+(?:\.\d+)?)-', profile.stem)
+        if match is None:
+            continue
+        manifest_path = repo_root / 'manifests' / f'upstream-{match.group(1)}.yaml'
+        context = manifest_contexts.get(manifest_path)
+        if context is None:
+            raise PatchKitError(f'Missing manifest for release profile: {profile.name}')
+        seen: set[str] = set()
+        for patch_id in selected:
+            patch = context.patch_map.get(patch_id)
+            if patch is None:
+                raise PatchKitError(f'Unknown patch {patch_id!r} in profile {profile.name}')
+            missing = [dep for dep in patch.get('depends_on', []) if dep not in seen]
+            if missing:
+                raise PatchKitError(
+                    f'Profile {profile.name} selects {patch_id!r} before dependencies: '
+                    f'{", ".join(missing)}'
+                )
+            seen.add(patch_id)
 
     for script in (repo_root / 'scripts').glob('*.py'):
         py_compile.compile(str(script), doraise=True)
